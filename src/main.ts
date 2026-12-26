@@ -5,6 +5,7 @@ import { JPOS_BRAND_ASSETS } from "./brand-assets";
 import { SAMPLE_STATE } from "./sample";
 import { optionsEditor, matrixEditor, notesEditor } from "./editors";
 import { exportPoster, renderPoster } from "./poster";
+import { createStoryboardController, type StoryboardController } from "./storyboard-player";
 import { buildStoryDeck } from "./story-engine";
 import {
   buildStoryActHtml,
@@ -69,6 +70,8 @@ let uploadMode: "replace" | "append" = "replace";
 let loadedParsedQuotes: ParsedQuotation[] = [];
 const sources = new WeakMap<ProposalState["options"][number], ParsedQuotation>();
 let spotlightColIdx: number | null = null;
+let bridgeHighlightRows: number[] = [];
+let storyboardCtrl: StoryboardController | null = null;
 let presentPanzoom: PanzoomObject | null = null;
 let autoSaveTimer: number | null = null;
 let activeProfileId: string = getActiveProfileId();
@@ -279,12 +282,66 @@ function updateSpotlight() {
     });
 }
 
+function applyBridgeRowHighlights(): void {
+  const host = el("present-sheet-host");
+  if (!host) return;
+  const set = new Set(bridgeHighlightRows);
+  host.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach((tr) => {
+    const cell = tr.querySelector<HTMLElement>("td[data-row-idx]");
+    const idx = cell ? Number(cell.dataset.rowIdx) : -1;
+    tr.classList.toggle("is-story-bridge-row", set.has(idx));
+  });
+  const banner = el("present-bridge-banner");
+  if (banner) {
+    const hasRows = bridgeHighlightRows.length > 0 && !storyboardCtrl?.isOpen();
+    banner.classList.toggle("hidden", !hasRows);
+    const txt = el("present-bridge-text");
+    if (txt && hasRows) {
+      txt.textContent =
+        state.doc_lang === "bm"
+          ? `Disorot: ${bridgeHighlightRows.length} baris utama daripada cerita anda - ketik mana-mana lajur untuk semak`
+          : `Highlighted: ${bridgeHighlightRows.length} exact rows from your story - tap any column to inspect`;
+    }
+  }
+}
+
+function setPresentViewMode(mode: "matrix" | "storyboard"): void {
+  const sbHost = el("present-storyboard-host");
+  const stage = el("present-stage");
+  const btn = el("btn-present-storyboard");
+  if (!storyboardCtrl) {
+    storyboardCtrl = createStoryboardController(sbHost, (heroColIdx, rows) => {
+      spotlightColIdx = heroColIdx;
+      bridgeHighlightRows = rows;
+      setPresentViewMode("matrix");
+      renderPresentSheet();
+    });
+  }
+  const isStory = mode === "storyboard";
+  sbHost.classList.toggle("hidden", !isStory);
+  stage.classList.toggle("hidden", isStory);
+  btn.classList.toggle("is-active", isStory);
+  btn.textContent = isStory ? (state.doc_lang === "bm" ? "Matriks" : "Matrix") : "Storyboard";
+  if (isStory) {
+    el("present-bridge-banner")?.classList.add("hidden");
+    storyboardCtrl.open(state);
+  } else {
+    storyboardCtrl.close();
+    applyBridgeRowHighlights();
+  }
+}
+
 function renderPresentSheet(): void {
   const overlay = el("present-overlay");
   if (overlay.classList.contains("hidden")) return;
+  if (storyboardCtrl?.isOpen()) {
+    storyboardCtrl.refresh(state);
+    return;
+  }
   const host = el("present-sheet-host");
   host.innerHTML = buildSummarySheetHtml(state);
   updateSpotlight();
+  applyBridgeRowHighlights();
   const sheet = host.querySelector<HTMLElement>(".proposal-sheet");
   if (sheet) {
     autoFitSheet(sheet);
@@ -304,8 +361,10 @@ function renderPresentSheet(): void {
 function openPresentMode(): void {
   el("more-menu").removeAttribute("open");
   spotlightColIdx = null;
+  bridgeHighlightRows = [];
   const overlay = el("present-overlay");
   overlay.classList.remove("hidden");
+  setPresentViewMode("matrix");
   renderPresentSheet();
   if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
     document.documentElement.requestFullscreen().catch(() => {});
@@ -316,6 +375,9 @@ function closePresentMode(): void {
   const overlay = el("present-overlay");
   overlay.classList.add("hidden");
   spotlightColIdx = null;
+  bridgeHighlightRows = [];
+  storyboardCtrl?.close();
+  el("present-bridge-banner")?.classList.add("hidden");
   if (presentPanzoom) {
     presentPanzoom.destroy();
     presentPanzoom = null;
@@ -1682,5 +1744,18 @@ el("story-present-stage").addEventListener(
   },
   { passive: true },
 );
+
+el("btn-present-storyboard")?.addEventListener("click", () => {
+  if (storyboardCtrl?.isOpen()) {
+    setPresentViewMode("matrix");
+    renderPresentSheet();
+  } else {
+    setPresentViewMode("storyboard");
+  }
+});
+el("btn-clear-bridge")?.addEventListener("click", () => {
+  bridgeHighlightRows = [];
+  applyBridgeRowHighlights();
+});
 
 boot();

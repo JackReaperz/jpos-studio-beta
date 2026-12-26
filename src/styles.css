@@ -2827,3 +2827,247 @@ td.is-rec-col { background: var(--th-row-tint); }
     grid-template-columns: 110px 1fr 72px;
   }
 }
+
+
+/* ============================================================================
+   EMOTIONAL STORYBOARD v4.2.0-beta.3 (WARM EDITORIAL + SKETCHBOOK CARDS)
+   ============================================================================ */
+.sb-picker-title {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(22px, 3.6vw, 32px);
+  font-weight: 800;
+  line-height: 1.22;
+  color: #FFFFFF;
+  margin: 0;
+  max-width: 680px;
+}
+.sb-choice-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 4px;
+}
+.sb-choice-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #D8CEBE;
+  background: #FFFDF8;
+  color: #1E293B;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 160ms ease;
+}
+.sb-choice-card:hover {
+  border-color: #0F6E6E;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+}
+.sb-choice-card:active {
+  transform: scale(0.97);
+}
+.sb-choice-card.is-suggested {
+  border: 2px solid #D98A2B;
+}
+.sb-choice-art .story-sketch-svg {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 10px;
+}
+.sb-choice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+}
+.sb-choice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sb-choice-kicker {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #0F6E6E;
+}
+.sb-match-tag {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: #FEF3C7;
+  color: #92400E;
+}
+.sb-choice-title {
+  font-family: "Manrope", sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0F172A;
+}
+.sb-choice-sub {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #475569;
+  margin: 0;
+}
+
+.sb-story-card {
+  background: #FFFDF8;
+  color: #1E293B;
+  border: 1px solid #D8CEBE;
+  border-radius: 20px;
+  padding: 28px 30px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.35);
+}
+.sb-story-card .sb-kicker {
+  color: #0F6E6E;
+}
+.sb-story-art-hero .story-sketch-svg {
+  max-width: 340px;
+}
+.sb-story-art-wide .story-sketch-svg {
+  max-width: 310px;
+}
+.sb-story-headline {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(22px, 3.6vw, 31px);
+  font-weight: 800;
+  line-height: 1.24;
+  color: #0F172A;
+  margin: 0;
+  max-width: 640px;
+}
+.sb-story-sub {
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: #475569;
+  margin: 0;
+  max-width: 560px;
+}
+
+.sb-contrast-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  text-align: left;
+}
+.sb-contrast-box {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid #D8CEBE;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sb-contrast-without {
+  background: #FFF5F3;
+  border-color: #E7ACA1;
+}
+.sb-contrast-with {
+  background: #E8F6F4;
+  border-color: #0F6E6E;
+}
+.sb-c-badge {
+  align-self: flex-start;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+.sb-c-warn {
+  background: #FCDAD3;
+  color: #991B1B;
+}
+.sb-c-good {
+  background: #CBECE7;
+  color: #0F5252;
+}
+.sb-contrast-box strong {
+  font-family: "Manrope", sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+}
+.sb-contrast-box p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #334155;
+  margin: 0;
+}
+
+.sb-reframe-anchor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sb-reframe-anchor span {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.sb-reframe-anchor strong {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(32px, 5.5vw, 48px);
+  font-weight: 800;
+  color: #0F6E6E;
+  line-height: 1.1;
+}
+.sb-reframe-divider {
+  width: 64px;
+  height: 2px;
+  background: #D98A2B;
+  border-radius: 9999px;
+}
+.sb-reframe-daily {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sb-daily-pill {
+  font-family: "Manrope", sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  padding: 8px 20px;
+  border-radius: 9999px;
+  background: #FEF3C7;
+  border: 2px solid #D98A2B;
+  color: #92400E;
+}
+.sb-daily-mo {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #475569;
+}
+.sb-reframe-line {
+  font-family: "Manrope", sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+}
+
+@media (max-width: 780px) {
+  .sb-choice-grid,
+  .sb-contrast-split {
+    grid-template-columns: 1fr;
+  }
+  .sb-story-card {
+    padding: 20px 18px;
+  }
+}

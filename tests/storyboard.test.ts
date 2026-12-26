@@ -1,67 +1,60 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { SAMPLE_STATE } from "../src/sample";
-import { buildStoryboardData } from "../src/storyboard-model";
+import { buildEmotionalStory } from "../src/storyboard-model";
+import { renderEmotionalStepHtml } from "../src/storyboard-player";
 import type { ProposalState } from "../src/types";
 
-test("buildStoryboardData needs zero manual inputs and extracts scale, ghost options, layers, and bridge rows", () => {
-  const data = buildStoryboardData(structuredClone(SAMPLE_STATE));
-  assert.equal(data.clientName, SAMPLE_STATE.client_name);
-  assert.equal(data.heroIndex, 1); // Option B - Balanced (recommended)
-  assert.equal(data.ghostOptions.length, 3);
-  assert.equal(data.ghostOptions[1].isHero, true);
-  assert.ok(data.scaleMultiple > 0);
-  assert.ok(data.layers.length >= 2);
-  assert.ok(data.bridgeRowIndices.length >= 2);
-  assert.equal(data.timelineMode, "cash_value");
-  assert.ok(data.timelinePoints.length >= 2);
-  assert.match(data.timelineDisclaimer, /non-guaranteed/i);
+test("buildEmotionalStory builds 3 human priority choices and tailors copy + bridge rows to chosen priority", () => {
+  const fam = buildEmotionalStory(structuredClone(SAMPLE_STATE), "family_bills");
+  assert.equal(fam.choices.length, 3);
+  assert.equal(fam.activePriority, "family_bills");
+  assert.match(fam.withLine, /Hibah Takaful/i);
+  assert.ok(fam.bridgeRowIndices.length >= 1);
+
+  const med = buildEmotionalStory(structuredClone(SAMPLE_STATE), "hospital_savings");
+  assert.equal(med.activePriority, "hospital_savings");
+  assert.match(med.momentHeadline, /hospital/i);
+
+  const ci = buildEmotionalStory(structuredClone(SAMPLE_STATE), "income_recovery");
+  assert.equal(ci.activePriority, "income_recovery");
+  assert.match(ci.momentHeadline, /medical card pays the hospital/i);
 });
 
-test("buildStoryboardData switches to 12% medical inflation timeline when no cash values exist on a medical plan", () => {
-  const medOnly: ProposalState = {
+test("buildEmotionalStory respects conventional terminology and BM localization", () => {
+  const conv: ProposalState = {
     ...structuredClone(SAMPLE_STATE),
-    cash_value_projection: [],
-    options: [
-      {
-        ...structuredClone(SAMPLE_STATE.options[0]),
-        sum_covered_myr: 50000,
-        medical_annual_limit: "RM 1,500,000",
-        cash_value_projection: [],
-        all_cash_values: [],
-      },
-    ],
-    matrix_rows: SAMPLE_STATE.matrix_rows
-      .filter((r) => !/cash value/i.test(r.section))
-      .map((r) => ({ ...r, values: [r.values[0]] })),
+    product_line: "conventional",
+    doc_lang: "en",
   };
-  const data = buildStoryboardData(medOnly);
-  assert.equal(data.timelineMode, "medical_inflation");
-  assert.equal(data.timelinePoints.length, 6);
-  assert.ok(data.timelinePoints[5].secondaryMyr > data.timelinePoints[0].secondaryMyr);
-});
+  const data = buildEmotionalStory(conv, "family_bills");
+  assert.match(data.withLine, /Direct nomination/i);
+  assert.doesNotMatch(data.withLine, /Hibah|Faraid/i);
 
-test("buildStoryboardData switches to clean horizon timeline when neither cash values nor medical limit exist", () => {
-  const pureTerm: ProposalState = {
+  const bm: ProposalState = {
     ...structuredClone(SAMPLE_STATE),
+    product_line: "takaful",
     doc_lang: "bm",
-    cash_value_projection: [],
-    options: [
-      {
-        ...structuredClone(SAMPLE_STATE.options[0]),
-        sum_covered_myr: 500000,
-        medical_annual_limit: "",
-        cash_value_projection: [],
-        all_cash_values: [],
-      },
-    ],
-    matrix_rows: [
-      { section: "Protection & Benefits", label: "Death / TPD", values: ["RM 500,000"] },
-    ],
   };
-  const data = buildStoryboardData(pureTerm);
-  assert.equal(data.timelineMode, "horizon");
-  assert.equal(data.lang, "bm");
-  assert.equal(data.layers.length, 1);
-  assert.deepEqual(data.bridgeRowIndices, [0]);
+  const bmData = buildEmotionalStory(bm, "family_bills");
+  assert.match(bmData.bridgeQuestion, /RM .*\/hari/);
+  assert.match(bmData.withLine, /Hibah Takaful/i);
+});
+
+test("renderEmotionalStepHtml renders Picker (step 0) and all 4 story frames cleanly with SVG sketchbook art", () => {
+  const data = buildEmotionalStory(structuredClone(SAMPLE_STATE), "family_bills");
+  const picker = renderEmotionalStepHtml(data, 0);
+  assert.match(picker, /data-sb-pick="family_bills"/);
+  assert.match(picker, /data-sb-pick="hospital_savings"/);
+  assert.match(picker, /data-sb-pick="income_recovery"/);
+
+  const frame1 = renderEmotionalStepHtml(data, 1);
+  assert.match(frame1, /<svg /);
+  const frame2 = renderEmotionalStepHtml(data, 2);
+  assert.match(frame2, /sb-contrast-without/);
+  assert.match(frame2, /sb-contrast-with/);
+  const frame3 = renderEmotionalStepHtml(data, 3);
+  assert.match(frame3, /sb-daily-pill/);
+  const frame4 = renderEmotionalStepHtml(data, 4);
+  assert.match(frame4, /data-sb-action="bridge-matrix"/);
 });

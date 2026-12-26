@@ -6,6 +6,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) with Semantic Ver
 
 ---
 
+## [4.2.0-beta.3] - 2026-12-26
+
+### Changed
+- **Marketing Psychology Redesign (Human Story > Chart Generator):** Replaced the cold data/chart frames with a warm, illustrated, self-persuasion flow:
+  - **Step 0 (1-Tap Human Priority Picker - IKEA Effect & Commitment):** The client taps what worries them most (*My Family's Bills*, *My Hospital Savings*, or *My Monthly Income*) with a subtle `MATCHES PLAN` indicator tied to their parsed MPOS PDF.
+  - **Frame 1 (The Quiet Moment - Availability Heuristic & Loss Aversion):** Warm hand-drawn Malaysian sketchbook scene of that exact life moment (no product jargon).
+  - **Frame 2 (Two Different Tomorrows - Contrast Effect):** Clean side-by-side visual contrast of unprotected reality vs. their real quoted shield (`RM Sum Covered` / `RM Medical Limit` / `CI Cushion`).
+  - **Frame 3 (The Quiet Reframe - Anchoring & Mental Accounting):** Anchors on the big shield first, then reframes the plan into a relatable daily amount (`RM X/day` - e.g. roughly one weekday lunch).
+  - **Frame 4 (The Curiosity Bridge - Zeigarnik Open Loop):** Invites the client to inspect how `RM X/day` covers everything on paper, opening the live JPOS Matrix with the exact story rows glowing in warm amber.
+
+---
+
 ## [4.2.0-beta.2] - 2026-12-26
 
 ### Added

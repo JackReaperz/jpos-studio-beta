@@ -1745,6 +1745,10 @@ el("story-present-stage").addEventListener(
   { passive: true },
 );
 
+el("btn-present-story-shortcut")?.addEventListener("click", () => {
+  openPresentMode();
+  setPresentViewMode("storyboard");
+});
 el("btn-present-storyboard")?.addEventListener("click", () => {
   if (storyboardCtrl?.isOpen()) {
     setPresentViewMode("matrix");

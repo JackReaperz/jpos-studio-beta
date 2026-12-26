@@ -22,11 +22,7 @@ function buildTimelineSvg(data: StoryboardData, activePointIdx: number): string 
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const maxVal = Math.max(
-    1,
-    ...pts.map((p) => Math.max(p.primaryMyr, p.secondaryMyr)),
-  );
-
+  const maxVal = Math.max(1, ...pts.map((p) => Math.max(p.primaryMyr, p.secondaryMyr)));
   const xOf = (i: number) =>
     pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
   const yOf = (val: number) => padT + plotH - (Math.max(0, val) / maxVal) * plotH;
@@ -51,9 +47,9 @@ function buildTimelineSvg(data: StoryboardData, activePointIdx: number): string 
       const cy = yOf(p.primaryMyr).toFixed(1);
       const isSelected = i === activePointIdx;
       return `<g class="sb-node ${isSelected ? "is-active" : ""}" data-sb-point="${i}" tabindex="0" role="button" aria-label="${esc(p.label)}">
-        <circle cx="${cx}" cy="${cy}" r="${isSelected ? 11 : 7}" fill="${isSelected ? "rgba(245,158,11,0.28)" : "transparent"}" />
-        <circle cx="${cx}" cy="${cy}" r="${isSelected ? 6 : 4.5}" fill="${isSelected ? "#F59E0B" : "#14B8A6"}" stroke="#0B1316" stroke-width="2" />
-        <text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="${isSelected ? "#FDE68A" : "#94A3B8"}" font-weight="${isSelected ? "800" : "600"}">${esc(p.label)}</text>
+        <circle class="sb-node-halo" cx="${cx}" cy="${cy}" r="${isSelected ? 12 : 7}" fill="${isSelected ? "rgba(245,158,11,0.28)" : "transparent"}" />
+        <circle class="sb-node-dot" cx="${cx}" cy="${cy}" r="${isSelected ? 6 : 4.5}" fill="${isSelected ? "#F59E0B" : "#14B8A6"}" stroke="#0B1316" stroke-width="2" />
+        <text class="sb-node-lbl" x="${cx}" y="${H - 12}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="${isSelected ? "#FDE68A" : "#94A3B8"}" font-weight="${isSelected ? "800" : "600"}">${esc(p.label)}</text>
       </g>`;
     })
     .join("");
@@ -79,12 +75,14 @@ export function renderStoryboardSceneHtml(
   data: StoryboardData,
   sceneIdx: number,
   timelineIdx: number,
+  dir: "next" | "prev" = "next",
 ): string {
   const isBm = data.lang === "bm";
   const clampedScene = Math.max(0, Math.min(4, sceneIdx));
+  const dirClass = dir === "prev" ? "sb-dir-prev" : "sb-dir-next";
 
   if (clampedScene === 0) {
-    return `<div class="sb-scene sb-scene-1" data-scene="1">
+    return `<div class="sb-scene sb-scene-1 ${dirClass}" data-scene="1">
       <div class="sb-halo"></div>
       <div class="sb-kicker">${isBm ? "RINGKASAN VISUAL PERIBADI" : "PERSONAL PROTECTION STORY"}</div>
       <h2 class="sb-hero-title">${esc(data.clientName)}</h2>
@@ -113,7 +111,7 @@ export function renderStoryboardSceneHtml(
           </div>`
         : "";
 
-    return `<div class="sb-scene sb-scene-2" data-scene="2">
+    return `<div class="sb-scene sb-scene-2 ${dirClass}" data-scene="2">
       <div class="sb-kicker">${isBm ? "SKALA PERLINDUNGAN" : "VISUAL SCALE"}</div>
       <div class="sb-scale-stage">
         <div class="sb-coin-box">
@@ -142,7 +140,7 @@ export function renderStoryboardSceneHtml(
       <div class="sb-layers-stack">
         ${data.layers
           .map(
-            (layer, i) => `<div class="sb-layer sb-layer-${layer.accent}" style="--layer-delay:${i * 150}ms">
+            (layer, i) => `<div class="sb-layer sb-layer-${layer.accent}" style="--layer-delay:${i * 50}ms">
               <div class="sb-layer-left">
                 <span class="sb-layer-badge">${esc(layer.badge)}</span>
                 <strong class="sb-layer-title">${esc(layer.title)}</strong>
@@ -159,7 +157,7 @@ export function renderStoryboardSceneHtml(
     const pts = data.timelinePoints;
     const safePtIdx = Math.max(0, Math.min(pts.length - 1, timelineIdx));
     const pt = pts[safePtIdx];
-    return `<div class="sb-scene sb-scene-4" data-scene="4">
+    return `<div class="sb-scene sb-scene-4 ${dirClass}" data-scene="4">
       <div class="sb-kicker">${esc(data.timelineTitle)}</div>
       <p class="sb-minimal-sub">${esc(data.timelineSubtitle)}</p>
       <div class="sb-curve-wrap">
@@ -169,16 +167,16 @@ export function renderStoryboardSceneHtml(
         pt
           ? `<div class="sb-point-readout">
               <div class="sb-ro-chip">
-                <span>${esc(pt.note || pt.label)}</span>
-                <strong>${esc(pt.label)}</strong>
+                <span id="sb-ro-note">${esc(pt.note || pt.label)}</span>
+                <strong id="sb-ro-age">${esc(pt.label)}</strong>
               </div>
               <div class="sb-ro-chip sb-ro-secondary">
-                <span>${esc(pt.secondaryLabel)}</span>
-                <strong>${fmtRm(pt.secondaryMyr)}</strong>
+                <span id="sb-ro-sec-lbl">${esc(pt.secondaryLabel)}</span>
+                <strong id="sb-ro-sec-val">${fmtRm(pt.secondaryMyr)}</strong>
               </div>
               <div class="sb-ro-chip sb-ro-primary">
-                <span>${esc(pt.primaryLabel)}</span>
-                <strong>${fmtRm(pt.primaryMyr)}</strong>
+                <span id="sb-ro-pri-lbl">${esc(pt.primaryLabel)}</span>
+                <strong id="sb-ro-pri-val">${fmtRm(pt.primaryMyr)}</strong>
               </div>
             </div>`
           : ""
@@ -193,7 +191,7 @@ export function renderStoryboardSceneHtml(
   }
 
   // Scene 5: Curiosity Bridge straight into the live Matrix
-  return `<div class="sb-scene sb-scene-5" data-scene="5">
+  return `<div class="sb-scene sb-scene-5 ${dirClass}" data-scene="5">
     <div class="sb-kicker">${isBm ? "LANGKAH SETERUSNYA" : "THE FULL BREAKDOWN"}</div>
     <h2 class="sb-bridge-title">${isBm ? "Mahu lihat angka penuh di sebalik cerita ini?" : "Want to see every exact figure behind this story?"}</h2>
     <p class="sb-minimal-sub">${
@@ -221,16 +219,26 @@ export function createStoryboardController(
   let active = false;
   let currentState: ProposalState | null = null;
   let sceneIdx = 0;
+  let lastDir: "next" | "prev" = "next";
   let timelineIdx = 2;
   let heroOverride: number | undefined = undefined;
   let autoPlay = false;
   let autoTimer: number | null = null;
 
-  function stopAuto(): void {
+  function stopAuto(updateButtonOnly = false): void {
+    const wasPlaying = autoPlay;
     autoPlay = false;
     if (autoTimer !== null) {
       window.clearInterval(autoTimer);
       autoTimer = null;
+    }
+    if (updateButtonOnly && wasPlaying) {
+      hostEl.querySelector(".sb-shell")?.classList.remove("is-autoplay");
+      const autoBtn = hostEl.querySelector<HTMLButtonElement>("[data-sb-nav='autoplay']");
+      if (autoBtn) {
+        autoBtn.classList.remove("sb-auto-on");
+        autoBtn.textContent = currentState?.doc_lang === "bm" ? "▶ Auto-Main" : "▶ Auto-Play";
+      }
     }
   }
 
@@ -243,6 +251,7 @@ export function createStoryboardController(
         return;
       }
       if (sceneIdx < 4) {
+        lastDir = "next";
         sceneIdx += 1;
         render();
       } else {
@@ -251,6 +260,49 @@ export function createStoryboardController(
       }
     }, 4500);
     render();
+  }
+
+  function updateTimelineInPlace(data: StoryboardData, nextIdx: number): void {
+    const pts = data.timelinePoints;
+    if (pts.length === 0) return;
+    timelineIdx = Math.max(0, Math.min(pts.length - 1, nextIdx));
+    const pt = pts[timelineIdx];
+    stopAuto(true);
+
+    hostEl.querySelectorAll<SVGGElement>("[data-sb-point]").forEach((node) => {
+      const idx = Number(node.dataset.sbPoint);
+      const isSelected = idx === timelineIdx;
+      node.classList.toggle("is-active", isSelected);
+      const halo = node.querySelector<SVGCircleElement>(".sb-node-halo");
+      const dot = node.querySelector<SVGCircleElement>(".sb-node-dot");
+      const lbl = node.querySelector<SVGTextElement>(".sb-node-lbl");
+      if (halo) {
+        halo.setAttribute("r", isSelected ? "12" : "7");
+        halo.setAttribute("fill", isSelected ? "rgba(245,158,11,0.28)" : "transparent");
+      }
+      if (dot) {
+        dot.setAttribute("r", isSelected ? "6" : "4.5");
+        dot.setAttribute("fill", isSelected ? "#F59E0B" : "#14B8A6");
+      }
+      if (lbl) {
+        lbl.setAttribute("fill", isSelected ? "#FDE68A" : "#94A3B8");
+        lbl.setAttribute("font-weight", isSelected ? "800" : "600");
+      }
+    });
+
+    const noteEl = hostEl.querySelector("#sb-ro-note");
+    const ageEl = hostEl.querySelector("#sb-ro-age");
+    const secVal = hostEl.querySelector("#sb-ro-sec-val");
+    const priVal = hostEl.querySelector("#sb-ro-pri-val");
+    if (noteEl) noteEl.textContent = pt.note || pt.label;
+    if (ageEl) ageEl.textContent = pt.label;
+    if (secVal) secVal.textContent = fmtRm(pt.secondaryMyr);
+    if (priVal) priVal.textContent = fmtRm(pt.primaryMyr);
+
+    const scrubber = hostEl.querySelector<HTMLInputElement>(".sb-scrubber");
+    if (scrubber && Number(scrubber.value) !== timelineIdx) {
+      scrubber.value = String(timelineIdx);
+    }
   }
 
   function render(): void {
@@ -284,7 +336,7 @@ export function createStoryboardController(
       </div>
       ${optPills}
       <div class="sb-viewport">
-        ${renderStoryboardSceneHtml(data, sceneIdx, timelineIdx)}
+        ${renderStoryboardSceneHtml(data, sceneIdx, timelineIdx, lastDir)}
       </div>
       <div class="sb-inline-nav">
         <button type="button" class="ph-btn" data-sb-nav="prev" ${sceneIdx === 0 ? "disabled" : ""}>← ${isBm ? "Sebelum" : "Back"}</button>
@@ -304,7 +356,9 @@ export function createStoryboardController(
     hostEl.querySelectorAll<HTMLButtonElement>("[data-sb-goto]").forEach((btn) => {
       btn.addEventListener("click", () => {
         stopAuto();
-        sceneIdx = Number(btn.dataset.sbGoto) || 0;
+        const target = Number(btn.dataset.sbGoto) || 0;
+        lastDir = target < sceneIdx ? "prev" : "next";
+        sceneIdx = target;
         render();
       });
     });
@@ -317,24 +371,22 @@ export function createStoryboardController(
       });
     });
 
+    // In-place Scene 4 updates: never destroy the slider or redraw the SVG curve mid-interaction
     hostEl.querySelectorAll<HTMLElement>("[data-sb-point]").forEach((node) => {
       node.addEventListener("click", () => {
-        stopAuto();
-        timelineIdx = Number(node.dataset.sbPoint) || 0;
-        render();
+        updateTimelineInPlace(data, Number(node.dataset.sbPoint) || 0);
       });
     });
 
     const scrubber = hostEl.querySelector<HTMLInputElement>(".sb-scrubber");
     scrubber?.addEventListener("input", () => {
-      stopAuto();
-      timelineIdx = Number(scrubber.value) || 0;
-      render();
+      updateTimelineInPlace(data, Number(scrubber.value) || 0);
     });
 
     hostEl.querySelector<HTMLButtonElement>("[data-sb-nav='prev']")?.addEventListener("click", () => {
       stopAuto();
       if (sceneIdx > 0) {
+        lastDir = "prev";
         sceneIdx -= 1;
         render();
       }
@@ -343,6 +395,7 @@ export function createStoryboardController(
     hostEl.querySelector<HTMLButtonElement>("[data-sb-nav='next']")?.addEventListener("click", () => {
       stopAuto();
       if (sceneIdx < 4) {
+        lastDir = "next";
         sceneIdx += 1;
         render();
       } else {
@@ -366,12 +419,12 @@ export function createStoryboardController(
     });
   }
 
-  // Keyboard navigation while Storyboard is active
   document.addEventListener("keydown", (e) => {
     if (!active || !currentState) return;
     if (e.key === "ArrowRight") {
       stopAuto();
       if (sceneIdx < 4) {
+        lastDir = "next";
         sceneIdx += 1;
         render();
       } else {
@@ -381,6 +434,7 @@ export function createStoryboardController(
     } else if (e.key === "ArrowLeft") {
       stopAuto();
       if (sceneIdx > 0) {
+        lastDir = "prev";
         sceneIdx -= 1;
         render();
       }
@@ -395,7 +449,6 @@ export function createStoryboardController(
     }
   });
 
-  // iPad touch swipe navigation
   let swipeX = 0;
   hostEl.addEventListener(
     "touchstart",
@@ -414,9 +467,11 @@ export function createStoryboardController(
       if (Math.abs(dx) < 55) return;
       stopAuto();
       if (dx < 0 && sceneIdx < 4) {
+        lastDir = "next";
         sceneIdx += 1;
         render();
       } else if (dx > 0 && sceneIdx > 0) {
+        lastDir = "prev";
         sceneIdx -= 1;
         render();
       }
@@ -429,6 +484,7 @@ export function createStoryboardController(
       currentState = state;
       active = true;
       sceneIdx = 0;
+      lastDir = "next";
       timelineIdx = 2;
       heroOverride = undefined;
       stopAuto();

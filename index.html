@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1316" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="JPOS" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png" />
+  <title>JPOS BETA | Story Mode Prototype</title>
+</head>
+<body>
+  <div id="app-shell">
+    <div class="topbar-wrap">
+      <header class="topbar">
+        <div class="brand-wrap">
+          <div class="brand-badge">JPOS BETA</div>
+          <div>
+            <div class="brand-title">JPOS BETA | Story Mode Prototype</div>
+            <div class="brand-sub">Offline MPOS PDF Decoder | Multi-Plan Matrix | iPad Present Mode</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented" aria-label="Orientation">
+            <button type="button" class="seg-btn active" data-orient="portrait">Portrait</button>
+            <button type="button" class="seg-btn" data-orient="landscape">Landscape</button>
+          </div>
+          <div class="segmented" aria-label="Language">
+            <button type="button" class="seg-btn active" id="btn-lang-en" data-lang-opt="en">EN</button>
+            <button type="button" class="seg-btn" id="btn-lang-bm" data-lang-opt="bm">BM</button>
+          </div>
+          <button type="button" id="btn-open-profiles" class="btn btn-profile" title="Switch Agent Profile or Shared PC Mode">Profile</button>
+          <button type="button" id="btn-open-quotes" class="btn">Quotes</button>
+          <button type="button" id="btn-present" class="btn btn-present">Present</button>
+          <button type="button" id="btn-export-docx" class="btn btn-amber">Word</button>
+          <button type="button" id="btn-export-pdf" class="btn btn-primary">PDF</button>
+          <details id="more-menu" class="more-menu">
+            <summary class="btn" aria-label="More options">&#8943;</summary>
+            <div class="more-popover">
+              <div class="more-row">
+                <span>Layout</span>
+                <div class="segmented">
+                  <button type="button" class="seg-btn active" id="btn-split-preview" data-view-mode="split">Split</button>
+                  <button type="button" class="seg-btn" id="btn-wide-preview" data-view-mode="wide">Wide</button>
+                </div>
+              </div>
+              <div class="more-row">
+                <span>Theme</span>
+                <div class="segmented">
+                  <button type="button" class="seg-btn active" id="btn-dark" data-theme-opt="dark">Dark</button>
+                  <button type="button" class="seg-btn" id="btn-light" data-theme-opt="light">Light</button>
+                </div>
+              </div>
+              <div class="more-divider"></div>
+              <button type="button" id="btn-open-help" class="more-item">? Help &amp; Quick Tour</button>
+              <button type="button" id="btn-share-docx" class="more-item">Share Word (.docx) via iPad / OS</button>
+              <button type="button" id="btn-load-sample" class="more-item">Load Sample (3-Option Evo)</button>
+              <button type="button" id="btn-reset-all" class="more-item more-danger">Reset All...</button>
+              <div class="more-divider"></div>
+              <div id="more-version-label" class="more-version">JPOS Studio</div>
+            </div>
+          </details>
+        </div>
+      </header>
+    </div>
+
+    <main class="workspace">
+      <!-- LEFT EDITOR PANE -->
+      <section class="editor-pane" id="editor-pane">
+        <nav class="step-jump-bar" aria-label="Jump to step">
+          <button type="button" class="step-pill" data-jump="step-1">1. PDFs</button>
+          <button type="button" class="step-pill" data-jump="step-2">2. Profile</button>
+          <button type="button" class="step-pill" data-jump="step-3">3. Options</button>
+          <button type="button" class="step-pill" data-jump="step-4">4. Matrix</button>
+          <button type="button" class="step-pill" data-jump="step-5">5. Notes</button>
+        </nav>
+
+        <!-- 1. MPOS PDF Dropzone (Up to 5 PDFs) -->
+        <details class="section-block step-accordion" id="step-1" open>
+          <summary class="sec-head step-summary">
+            <div>
+              <div class="sec-kicker">STEP 1 | OFFLINE PDF DECODER</div>
+              <h2 class="sec-title">Drop 1 to 5 Great Eastern MPOS PDFs</h2>
+            </div>
+            <div class="step-head-actions" onclick="event.stopPropagation()">
+              <div class="segmented" aria-label="Upload mode">
+                <button type="button" class="seg-btn active" data-upload-mode="replace">Replace</button>
+                <button type="button" class="seg-btn" data-upload-mode="append" disabled title="Import the source PDFs first. Adding columns rebuilds the proposal from these PDFs.">+ Add Col</button>
+              </div>
+              <button type="button" id="btn-clear-pdfs" class="btn btn-sm">Clear</button>
+            </div>
+          </summary>
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <strong>Drop up to 5 MPOS PDF files here, or click to select</strong>
+            <p>Decodes shifted Great Eastern PDF text locally on your device (RM0 API cost, private).</p>
+            <input type="file" id="pdf-input" accept=".pdf,application/pdf" multiple class="hidden" />
+          </div>
+          <div id="file-chips" class="file-chips"></div>
+          <div id="decode-status" class="status-msg">Ready. Drop 1 to 5 MPOS PDFs (powered by PDF Oxide WASM, 100% local &amp; private).</div>
+          <div id="parse-warnings" class="parse-warnings"></div>
+          <details id="raw-drawer" class="raw-drawer hidden">
+            <summary>Decoded PDF Raw Inspector (Pages 1 &amp; 2)</summary>
+            <pre id="raw-preview-text"></pre>
+          </details>
+        </details>
+
+        <!-- 2. Client & Plan Details -->
+        <details class="section-block step-accordion" id="step-2" open>
+          <summary class="sec-head step-summary">
+            <div>
+              <div class="sec-kicker">STEP 2 | PROFILE &amp; PRODUCT</div>
+              <h2 class="sec-title">Client &amp; Plan Details</h2>
+            </div>
+            <span id="line-pill" class="comp-badge comp-PASS">Great Eastern Takaful</span>
+          </summary>
+          <datalist id="plan-presets">
+            <option value="i-Great Evo"></option>
+            <option value="i-Great Evo (i-Medi Shield)"></option>
+            <option value="i-Great Evo (i-Medi Evolusi)"></option>
+            <option value="i-Great Evo (i-Medi Signature)"></option>
+            <option value="i-Great Nova"></option>
+            <option value="i-Great Chinta"></option>
+            <option value="i-Great Majestik"></option>
+            <option value="i-Great Yaqeen"></option>
+            <option value="i-Great Mega Plus"></option>
+            <option value="Great Eastern Life SmartProtect"></option>
+          </datalist>
+          <div class="form-grid">
+            <div class="field">
+              <label for="f-product-line">Product Line</label>
+              <select id="f-product-line">
+                <option value="takaful">Great Eastern Takaful (Contribution / Certificate)</option>
+                <option value="conventional">Great Eastern Life Malaysia (Premium / Policy)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-plan-name">Plan Name (Notion Hub Presets)</label>
+              <input type="text" id="f-plan-name" list="plan-presets" />
+            </div>
+            <div class="field">
+              <label for="f-client-name">Client Name / Nickname</label>
+              <input type="text" id="f-client-name" />
+            </div>
+            <div class="field">
+              <label for="f-age">Age Next Birthday (ANB)</label>
+              <input type="number" id="f-age" />
+            </div>
+            <div class="field">
+              <label for="f-gender">Gender</label>
+              <input type="text" id="f-gender" />
+            </div>
+            <div class="field">
+              <label for="f-smoker">Smoker Status</label>
+              <select id="f-smoker">
+                <option value="">Not Specified (N/A)</option>
+                <option value="No">No (Non-Smoker)</option>
+                <option value="Yes">Yes (Smoker)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-occ">Occupation Class</label>
+              <input type="text" id="f-occ" />
+            </div>
+            <div class="field">
+              <label for="f-pay-term">Payment Mode / Term</label>
+              <input type="text" id="f-pay-term" />
+            </div>
+            <div class="field">
+              <label for="f-cov-term">Coverage Term</label>
+              <input type="text" id="f-cov-term" />
+            </div>
+            <div class="field">
+              <label for="f-date">Illustration Date</label>
+              <input type="date" id="f-date" />
+            </div>
+            <div class="field full">
+              <label for="f-plan-theme">Plan Color Theme (Auto-Matched to Plan)</label>
+              <select id="f-plan-theme">
+                <option value="auto">Auto-Detect from Plan Name</option>
+                <option value="signature">i-Medi Signature (Navy &amp; Bronze)</option>
+                <option value="evolusi">i-Medi Evolusi (Forest Emerald &amp; Champagne)</option>
+                <option value="shield">i-Medi Shield (Icon Legacy Deep Teal)</option>
+                <option value="chinta">i-Great Chinta (Rosewood Burgundy &amp; Ivory)</option>
+                <option value="megaplus">i-Great Mega Plus (Midnight Navy &amp; Burnished Gold)</option>
+                <option value="nova">i-Great Nova (Deep Sapphire &amp; Warm Copper)</option>
+                <option value="majestik">i-Great Majestik (Imperial Indigo &amp; Antique Gold)</option>
+                <option value="multi">Multi-Plan Comparison (Per-Column Colors)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--hairline);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+              <div style="display:flex; flex-direction:column; gap:5px;">
+                <label style="font-size:12px; font-weight:600; color:var(--text-2); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                  <input type="checkbox" id="f-show-branding" checked />
+                  Show Print Logos &amp; Agency Letterhead (PDF + Word)
+                </label>
+                <label style="font-size:12px; font-weight:600; color:var(--text-2); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                  <input type="checkbox" id="f-show-pillars" checked />
+                  Show 6-Pillar Advisory Footer Strip
+                </label>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <label class="btn btn-sm" style="cursor:pointer;">Swap GE Logo<input type="file" id="f-swap-ge-logo" accept="image/png,image/jpeg" class="hidden" /></label>
+                <label class="btn btn-sm" style="cursor:pointer;">Swap IL Logo<input type="file" id="f-swap-il-logo" accept="image/png,image/jpeg" class="hidden" /></label>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="f-advisor-name">Advisor Name</label><input type="text" id="f-advisor-name" placeholder="Your Name" /></div>
+              <div class="field"><label for="f-agency-phone">Agency Phone</label><input type="text" id="f-agency-phone" /></div>
+              <div class="field full"><label for="f-agency-address">Office Address</label><input type="text" id="f-agency-address" /></div>
+            </div>
+          </div>
+        </details>
+
+        <!-- 3. Option Columns (1 to 5 Options) -->
+        <details class="section-block step-accordion" id="step-3" open>
+          <summary class="sec-head step-summary">
+            <div>
+              <div class="sec-kicker">STEP 3 | SIDE-BY-SIDE COLUMNS</div>
+              <h2 class="sec-title">Option Columns (Up to 5)</h2>
+            </div>
+            <button type="button" id="btn-add-option" class="btn btn-sm" onclick="event.stopPropagation()">+ Add Option</button>
+          </summary>
+          <p class="status-msg">Check monthly and annual amounts separately against MPOS. Tick Rec to recommend a plan.</p>
+          <div id="options-list" class="options-editor-grid"></div>
+        </details>
+
+        <!-- 4. Unified Side-by-Side Matrix Editor -->
+        <details class="section-block step-accordion" id="step-4" open>
+          <summary class="sec-head step-summary">
+            <div>
+              <div class="sec-kicker">STEP 4 | VISUAL GAP MATRIX</div>
+              <h2 class="sec-title">Unified Comparison Matrix</h2>
+            </div>
+            <div class="step-head-actions" onclick="event.stopPropagation()">
+              <button type="button" id="btn-med-signature" class="btn btn-sm">+ i-Medi Signature</button>
+              <button type="button" id="btn-med-evolusi" class="btn btn-sm">+ i-Medi Evolusi</button>
+              <button type="button" id="btn-med-shield" class="btn btn-sm">+ i-Medi Shield (2026)</button>
+              <button type="button" id="btn-add-deductible" class="btn btn-sm">+ Deductible</button>
+              <button type="button" id="btn-rebuild-matrix" class="btn btn-sm">Rebuild from PDFs</button>
+              <button type="button" id="btn-add-matrix-row" class="btn btn-sm btn-primary">+ Add Row</button>
+            </div>
+          </summary>
+          <div class="cv-year-bar">
+            <span class="cv-year-bar-lbl">Cash Value Years (Auto-Populate)</span>
+            <div class="cv-year-controls">
+              <button type="button" class="btn btn-sm" data-cv-preset="5, 10, 15">5 / 10 / 15</button>
+              <button type="button" class="btn btn-sm" data-cv-preset="5, 10, 20">5 / 10 / 20</button>
+              <button type="button" class="btn btn-sm" data-cv-preset="10, 15, 20">10 / 15 / 20</button>
+              <button type="button" class="btn btn-sm" data-cv-preset="10, 20, 30">10 / 20 / 30</button>
+              <input type="text" id="f-cv-years" class="cv-year-input" value="10, 20, 30" placeholder="e.g. 5, 10, 15" title="Comma-separated years to pull from PDF" />
+              <button type="button" id="btn-apply-cv-years" class="btn btn-sm btn-primary">Apply</button>
+            </div>
+          </div>
+          <datalist id="mx-section-list">
+            <option value="Plan Overview"></option>
+            <option value="Protection & Benefits"></option>
+            <option value="Medical & Hospitalization"></option>
+            <option value="Projected Cash Value (Scenario Y) (Non-Guaranteed)"></option>
+          </datalist>
+          <datalist id="mx-deductible-list">
+            <option value="RM500 / Certificate Year"></option>
+            <option value="RM500 / Disability"></option>
+            <option value="RM3,000 / Certificate Year"></option>
+            <option value="RM20,000 / Certificate Year (Auto-Drop to RM500 at Age 60)"></option>
+            <option value="RM500 @ TGJ Hospital | RM1,000 @ Non-TGJ Hospital"></option>
+            <option value="Zero Deductible"></option>
+            <option value="N/A"></option>
+          </datalist>
+          <div id="matrix-edit-list" class="mx-card-list"></div>
+        </details>
+
+        <!-- 5. Custom Notes & Campaign Strip -->
+        <details class="section-block step-accordion" id="step-5" open>
+          <summary class="sec-head step-summary">
+            <div>
+              <div class="sec-kicker">STEP 5 | HIGHLIGHTS &amp; CAMPAIGN</div>
+              <h2 class="sec-title">Custom Notes &amp; Promo Banner</h2>
+            </div>
+            <button type="button" id="btn-add-custom" class="btn btn-sm" onclick="event.stopPropagation()">+ Add Note</button>
+          </summary>
+          <div id="custom-fields-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;"></div>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="f-concept-frame">Advisory Concept Frame (Icon Legacy Notion Hub)</label>
+              <select id="f-concept-frame">
+                <option value="">Custom / Keep Current Advice</option>
+                <option value="circle_of_life">Circle of Life (Protect What Your Income Supports)</option>
+                <option value="med_protect">Medical Protection (Protect Savings From Hospital Bills)</option>
+                <option value="emergency_vs_takaful">Emergency Fund vs Takaful (Different Jobs for Savings &amp; Cover)</option>
+                <option value="debt_cancel">Debt Cancellation (Clear Loans &amp; Commitments)</option>
+                <option value="fathers_concept">Father's Concept / Income Protection (Keep the Paycheck Arriving)</option>
+                <option value="life_four_needs">L.I.F.E. - Four Needs (Liabilities, Income, Final Expenses, Education)</option>
+                <option value="roots_trees">Roots &amp; Trees (Wealth Building &amp; Retirement)</option>
+                <option value="flow_of_water">Flow of Water (Wealth Distribution, Hibah &amp; Fast Liquidity)</option>
+                <option value="education_fund">Education Funding (Keep Children's Education On Track)</option>
+                <option value="co_medical">Company Medical Backup (Layer 2 + Auto-Drop at 60)</option>
+                <option value="biz_owner">Business Owner (Protect Home &amp; Business Cashflow)</option>
+                <option value="majestik">Goal Saver (i-Great Majestik GIO / Fixed Term)</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="f-advisor-note">Best Advice (Optional on PDF/Word)</label>
+              <textarea id="f-advisor-note"></textarea>
+            </div>
+            <div class="field">
+              <label for="f-campaign-en">Campaign Strip (EN)</label>
+              <input type="text" id="f-campaign-en" placeholder="Optional campaign banner" />
+            </div>
+            <div class="field">
+              <label for="f-campaign-bm">Campaign Strip (BM)</label>
+              <input type="text" id="f-campaign-bm" placeholder="Optional BM campaign text" />
+            </div>
+          </div>
+        </details>
+
+        <footer id="editor-version-footer" class="editor-version-footer">JPOS Studio · Offline &amp; PDPA-Safe</footer>
+      </section>
+
+      <div id="workspace-splitter" class="workspace-splitter" role="separator" aria-orientation="vertical" aria-label="Resize editor and preview" tabindex="0"></div>
+
+      <!-- RIGHT LIVE PREVIEW PANE -->
+      <section class="preview-pane" id="preview-pane">
+        <div class="preview-bar">
+          <div class="tabs">
+            <button type="button" class="tab-btn active" data-tab="sheet">1-Page Matrix (PDF / Word)</button>
+            <button type="button" class="tab-btn" data-tab="story">Story Mode (5-Act)</button>
+            <button type="button" class="tab-btn" data-tab="poster">WhatsApp PNG</button>
+            <button type="button" class="tab-btn" data-tab="pitch">WhatsApp Pitches (EN + BM)</button>
+          </div>
+          <div class="preview-bar-right">
+            <button type="button" id="btn-quick-edit" class="btn btn-sm" aria-pressed="false" title="Tap items on the preview to edit directly">Quick Edit</button>
+            <div class="segmented" id="zoom-step-seg" aria-label="Manual zoom">
+              <button type="button" class="seg-btn" id="btn-zoom-out" title="Zoom Out">-</button>
+              <button type="button" class="seg-btn" id="btn-zoom-reset" title="Reset Zoom">100%</button>
+              <button type="button" class="seg-btn" id="btn-zoom-in" title="Zoom In">+</button>
+            </div>
+            <div class="segmented" id="zoom-mode-seg" aria-label="Preview zoom mode">
+              <button type="button" class="seg-btn active" data-zoom-mode="width">Fit Width</button>
+              <button type="button" class="seg-btn" data-zoom-mode="page">Fit Page</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="preview-stage" class="preview-stage">
+          <div id="sheet-overflow" class="status-msg" role="alert" hidden></div>
+          <div id="tab-sheet-wrap" class="sheet-viewport">
+            <div id="tab-sheet" class="sheet-scale-box"></div>
+          </div>
+
+          <div id="tab-story" class="hidden"></div>
+
+          <div id="tab-poster" class="hidden">
+            <div class="bento-2">
+              <div class="prompt-box">
+                <div class="sec-head" style="margin-bottom:6px;">
+                  <div>
+                    <div class="sec-kicker">OFFLINE POSTER</div>
+                    <h3 class="sec-title">WhatsApp PNG</h3>
+                  </div>
+                  <button type="button" id="btn-export-png" class="btn btn-primary btn-sm">Download PNG</button>
+                </div>
+                <div id="poster-preview"></div>
+              </div>
+
+              <div class="prompt-box">
+                <div class="sec-head" style="margin-bottom:6px;">
+                  <div>
+                    <div class="sec-kicker">NANO BANANA IMAGE PROMPT</div>
+                    <h3 class="sec-title">1-Click Poster Brief</h3>
+                  </div>
+                  <button type="button" id="btn-copy-nb-prompt" class="btn btn-sm">Copy Prompt</button>
+                </div>
+                <div class="status-msg" style="margin-top:0; margin-bottom:8px;">
+                  This optional prompt includes client details. Remove them before sharing with an external image service. Check any generated figures against the original quote.
+                </div>
+                <textarea id="nb-prompt-textarea" class="prompt-textarea"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-pitch" class="hidden">
+            <div class="wa-slot-bar">
+              <div class="field">
+                <label for="f-slot-en">Meeting Slot (EN) - Used in Closing Line</label>
+                <input type="text" id="f-slot-en" placeholder="e.g. our chat tomorrow at 3pm" />
+              </div>
+              <div class="field">
+                <label for="f-slot-bm">Meeting Slot (BM) - Digunakan dalam Penutup</label>
+                <input type="text" id="f-slot-bm" placeholder="cth. sesi kita esok jam 3 petang" />
+              </div>
+            </div>
+            <div class="bento-2">
+              <div class="pitch-box">
+                <div class="sec-head" style="margin-bottom:4px;">
+                  <div>
+                    <div class="sec-kicker">WHATSAPP NUMBER 1</div>
+                    <h3 class="sec-title">English Copy (Natural)</h3>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-share-en" class="btn btn-sm">Share</button>
+                    <button type="button" id="btn-copy-en" class="btn btn-sm btn-primary">Copy EN</button>
+                  </div>
+                </div>
+                <pre id="pitch-en-pre"></pre>
+              </div>
+
+              <div class="pitch-box">
+                <div class="sec-head" style="margin-bottom:4px;">
+                  <div>
+                    <div class="sec-kicker">WHATSAPP NUMBER 1</div>
+                    <h3 class="sec-title">Bahasa Melayu Copy (Santai)</h3>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-share-bm" class="btn btn-sm">Share</button>
+                    <button type="button" id="btn-copy-bm" class="btn btn-sm btn-primary">Copy BM</button>
+                  </div>
+                </div>
+                <pre id="pitch-bm-pre"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- iPad / Mobile Sticky Bottom Bar (<1080px) -->
+    <nav class="mobile-bottom-bar" id="mobile-bottom-bar" aria-label="iPad Navigation">
+      <button type="button" class="mbb-btn active" data-mobile-pane="edit">Edit Quote</button>
+      <button type="button" class="mbb-btn" data-mobile-pane="preview">Live Preview</button>
+      <button type="button" class="mbb-btn mbb-present" id="btn-mobile-present">Present</button>
+    </nav>
+  </div>
+
+  <!-- Fullscreen Story Presentation Overlay -->
+  <div id="story-present-overlay" class="story-present-overlay hidden" role="dialog" aria-modal="true" aria-label="Story Presentation Mode">
+    <div class="story-present-topbar">
+      <div id="story-present-meta" class="story-present-meta">JPOS Story Mode</div>
+      <div class="story-present-controls">
+        <button type="button" id="btn-story-present-lang" class="ph-btn">EN / BM</button>
+        <button type="button" id="btn-story-present-exit" class="ph-btn ph-exit">Exit</button>
+      </div>
+    </div>
+    <div id="story-present-stage" class="story-present-stage">
+      <div id="story-present-host" class="story-present-host"></div>
+    </div>
+    <div class="story-present-hud">
+      <button type="button" id="btn-story-present-prev" class="ph-btn">&#8592; Back</button>
+      <div id="story-present-dots" class="story-present-dots"></div>
+      <button type="button" id="btn-story-present-next" class="ph-btn ph-next">Next &#8594;</button>
+    </div>
+  </div>
+
+  <!-- Fullscreen Client Present Mode Overlay -->
+  <div id="present-overlay" class="present-overlay hidden" role="dialog" aria-modal="true" aria-label="Client Presentation">
+    <div id="present-stage" class="present-stage">
+      <div id="present-sheet-host" class="present-sheet-host"></div>
+    </div>
+    <div class="present-hud">
+      <output id="present-daily" aria-live="polite" hidden></output>
+      <button type="button" id="btn-present-exit" class="ph-btn ph-exit">Exit</button>
+      <button type="button" id="btn-present-lang" class="ph-btn">EN / BM</button>
+      <button type="button" id="btn-present-orient" class="ph-btn">Portrait / Landscape</button>
+      <button type="button" id="btn-present-zout" class="ph-btn">-</button>
+      <button type="button" id="btn-present-zreset" class="ph-btn">Fit</button>
+      <button type="button" id="btn-present-zin" class="ph-btn">+</button>
+      <span class="ph-hint">Tap column to spotlight</span>
+    </div>
+  </div>
+
+  <!-- Multi-Client Saved Quotes Drawer (<dialog>) -->
+  <dialog id="quotes-dialog" class="jpos-dialog">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">OFFLINE CLIENT LIBRARY (INDEXEDDB)</div>
+        <h3 class="sec-title">Saved Client Quotes</h3>
+      </div>
+      <button type="button" id="btn-close-quotes" class="btn btn-sm">Close</button>
+    </div>
+    <div class="dlg-save-row">
+      <input type="text" id="f-quote-title" placeholder="Quote name (e.g. Alya - Evo Signature vs Evolusi)" />
+      <button type="button" id="btn-save-quote-now" class="btn btn-primary">Save Current</button>
+    </div>
+    <div id="quotes-status" class="status-msg" hidden></div>
+    <input type="search" id="f-quote-search" class="dlg-search" placeholder="Search saved client quotes..." />
+    <div id="saved-quotes-list" class="saved-quotes-list"></div>
+  </dialog>
+
+  <!-- Reset All Confirmation Modal (<dialog>) -->
+  <dialog id="reset-dialog" class="jpos-dialog jpos-dialog-sm">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">CONFIRM ACTION</div>
+        <h3 class="sec-title">Reset Current Workspace?</h3>
+      </div>
+    </div>
+    <p class="dlg-copy">This clears all decoded PDFs, client details, option columns, and matrix rows in the active workspace. Saved quotes in your Quotes library are not affected.</p>
+    <div class="dlg-actions">
+      <button type="button" id="btn-cancel-reset" class="btn">Cancel</button>
+      <button type="button" id="btn-confirm-reset" class="btn btn-danger">Yes, Reset Workspace</button>
+    </div>
+  </dialog>
+
+  <!-- A4 Overflow Warning Modal (<dialog>) -->
+  <dialog id="overflow-dialog" class="jpos-dialog jpos-dialog-sm">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">PRINT LAYOUT CHECK</div>
+        <h3 id="overflow-dialog-title" class="sec-title">Exceeds One A4 Page</h3>
+      </div>
+    </div>
+    <p id="overflow-dialog-copy" class="dlg-copy"></p>
+    <div class="dlg-actions">
+      <button type="button" id="btn-overflow-close" class="btn btn-primary">Got it</button>
+    </div>
+  </dialog>
+
+  <!-- Smart Batch Unlock (one dialog for every locked PDF) -->
+  <dialog id="unlock-dialog" class="jpos-dialog">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">PASSWORD PROTECTED PDF</div>
+        <h3 class="sec-title">Unlock your quotations</h3>
+      </div>
+    </div>
+    <div class="dlg-save-row">
+      <input type="password" id="f-unlock-all" placeholder="Same password for all locked files" autocomplete="off" />
+      <button type="button" id="btn-unlock-all" class="btn btn-primary">Unlock All</button>
+    </div>
+    <div id="unlock-list" class="unlock-list"></div>
+    <p class="dlg-copy">Passwords stay in memory only for this session and are never saved or uploaded.</p>
+    <div class="dlg-actions">
+      <button type="button" id="btn-unlock-cancel" class="btn">Cancel Import</button>
+      <button type="button" id="btn-unlock-done" class="btn btn-primary">Continue</button>
+    </div>
+  </dialog>
+
+  <!-- Agent Profiles & Shared PC Modal (<dialog>) -->
+  <dialog id="profiles-dialog" class="jpos-dialog">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">AGENT PROFILES &amp; SHARED PC</div>
+        <h3 class="sec-title">Switch Advisor Profile</h3>
+      </div>
+      <button type="button" id="btn-close-profiles" class="btn btn-sm">Close</button>
+    </div>
+    <p class="dlg-copy">Each profile keeps its own Advisor Name, Phone, Address, Logos, active quote, and offline Quotes Library.</p>
+    <label class="toggle-row shared-pc-row">
+      <input type="checkbox" id="f-shared-pc-mode" />
+      <span><strong>Auto-clear client quote on page reload</strong> (Shared PC Mode: keeps profile branding ready, always opens clean)</span>
+    </label>
+    <div id="profiles-list" class="saved-quotes-list" style="margin-bottom:12px;"></div>
+    <div class="profile-form">
+      <div class="sec-kicker" style="margin-bottom:6px;">CREATE OR UPDATE PROFILE</div>
+      <div class="dlg-save-row">
+        <input type="text" id="f-prof-label" placeholder="Profile Name (e.g. Sarah - Icon Legacy)" />
+        <input type="text" id="f-prof-advisor" placeholder="Advisor Name on Proposals" />
+      </div>
+      <div class="dlg-save-row">
+        <input type="text" id="f-prof-phone" placeholder="Agency Phone" />
+        <button type="button" id="btn-save-profile" class="btn btn-primary">Save Profile</button>
+      </div>
+    </div>
+    <div class="dlg-actions" style="margin-top:12px;justify-content:space-between;flex-wrap:wrap;">
+      <button type="button" id="btn-guest-session" class="btn">Shared PC: Start Blank Guest Session</button>
+      <button type="button" id="btn-done-profiles" class="btn btn-primary">Done</button>
+    </div>
+  </dialog>
+
+  <!-- First-Time Help & Quick Tour Modal (<dialog>) -->
+  <dialog id="help-dialog" class="jpos-dialog jpos-dialog-lg">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">WELCOME TO JPOS STUDIO</div>
+        <h3 class="sec-title">Build Clean Client Proposals in 2 Minutes!</h3>
+      </div>
+      <button type="button" id="btn-close-help-x" class="btn btn-sm">Close</button>
+    </div>
+    <div class="help-tabs" role="tablist">
+      <button type="button" class="help-tab active" data-help-tab="0" role="tab" aria-selected="true">1. Quick Start</button>
+      <button type="button" class="help-tab" data-help-tab="1" role="tab" aria-selected="false">2. Present Mode</button>
+      <button type="button" class="help-tab" data-help-tab="2" role="tab" aria-selected="false">3. WhatsApp &amp; Exports</button>
+      <button type="button" class="help-tab" data-help-tab="3" role="tab" aria-selected="false">4. Pro Tips &amp; App</button>
+    </div>
+    <div class="help-panels">
+      <div class="help-panel" data-help-panel="0">
+        <p class="help-lead">You are all set to turn Great Eastern MPOS PDFs into crisp, side-by-side proposals in seconds!</p>
+        <ul class="help-list">
+          <li><strong>Step 1: Drop 1 to 5 MPOS PDFs</strong> into the upload box. Everything runs 100% locally on your device with zero cloud upload (PDPA-safe).</li>
+          <li><strong>Password-protected PDFs?</strong> No problem! Drop them straight in and unlock them in one quick screen.</li>
+          <li><strong>Step 2: Auto-Magic Layout.</strong> Plan colors, riders, deductibles, and cash values are matched automatically.</li>
+          <li><strong>Step 3: Present or Export.</strong> Tap <em>Present</em> for face-to-face meetings or export to PDF, Word, or WhatsApp!</li>
+        </ul>
+        <div class="help-cta-box">
+          <span>Want to see it in action right now without a PDF?</span>
+          <button type="button" id="btn-help-load-sample" class="btn btn-primary btn-sm">Load 3-Option Sample Quote</button>
+        </div>
+      </div>
+      <div class="help-panel hidden" data-help-panel="1">
+        <p class="help-lead">Designed for fast, under-10-minute face-to-face presentations on your iPad or laptop!</p>
+        <ul class="help-list">
+          <li><strong>Fullscreen Focus:</strong> Tap <em>Present</em> in the top bar to hide the editor and put the proposal front and center.</li>
+          <li><strong>Pinch to Zoom:</strong> Smoothly zoom into any benefit row or cash value figure with two fingers.</li>
+          <li><strong>Tap-to-Spotlight + Daily Cost:</strong> Tap any option column to highlight it and reveal its easy-to-grasp <strong>RM/day</strong> estimate.</li>
+          <li><strong>Live Controls:</strong> Switch <strong>EN / BM</strong> or <strong>Portrait / Landscape</strong> on the spot, or use <strong>Hide Column</strong> in Step 3 to pace the conversation.</li>
+        </ul>
+      </div>
+      <div class="help-panel hidden" data-help-panel="2">
+        <p class="help-lead">Send polished follow-ups your prospects can actually read on their phone!</p>
+        <ul class="help-list">
+          <li><strong>1-Page A4 PDF &amp; Editable Word (.docx):</strong> Export directly from the top bar, or share straight from iPad via the <code>&#8943;</code> menu.</li>
+          <li><strong>Offline WhatsApp PNG Poster:</strong> Switch to the <em>WhatsApp PNG</em> tab for a clean visual card ready to drop into chat.</li>
+          <li><strong>Ready-to-Send EN &amp; BM Pitches:</strong> Grab pre-written WhatsApp messages in the <em>WhatsApp Pitches</em> tab.</li>
+          <li><strong>Save Your Branding Once:</strong> Open <strong>Profile</strong> in the top bar (or Step 2) to save your Name, Phone, Address, and Logos for every future quote.</li>
+        </ul>
+      </div>
+      <div class="help-panel hidden" data-help-panel="3">
+        <p class="help-lead">Little power features that save you even more time in the field!</p>
+        <ul class="help-list">
+          <li><strong>Drag &amp; Drop Ordering:</strong> Reorder option columns (Step 3) or benefit rows (Step 4) by dragging their grip handles.</li>
+          <li><strong>+ Add Col vs Replace:</strong> Drop a single PDF first, then switch to <em>+ Add Col</em> to compare another plan side by side.</li>
+          <li><strong>Cash Value Years:</strong> In Step 4, tap 5 / 10 / 15 or 10 / 20 / 30 to show those years from your PDFs.</li>
+          <li><strong>Quick Edit &amp; Resizable Split:</strong> Turn on <em>Quick Edit</em> in the preview bar to tap any cell directly, or drag the center divider to resize your workspace.</li>
+          <li><strong>Quotes Library, Shared PC &amp; Offline App:</strong> Save client quotes per profile in <em>Quotes</em>, enable Shared PC Mode on agency computers, and use Safari Share -&gt; <em>Add to Home Screen</em> on iPad/iPhone!</li>
+        </ul>
+      </div>
+    </div>
+    <div class="dlg-actions" style="margin-top:14px;">
+      <button type="button" id="btn-close-help" class="btn btn-primary">Got it, let's build!</button>
+    </div>
+  </dialog>
+
+  <!-- Contextual Floating Quick-Edit Popover (Live Preview Only) -->
+  <div id="quick-edit-popover" class="qe-popover hidden" role="dialog" aria-label="Quick Edit">
+    <div class="qe-head">
+      <span id="qe-title" class="qe-title">Quick Edit</span>
+      <button type="button" id="btn-qe-cancel" class="btn btn-sm">Cancel</button>
+    </div>
+    <div id="qe-body" class="qe-body"></div>
+    <div class="qe-actions">
+      <button type="button" id="btn-qe-save" class="btn btn-sm btn-primary">Save</button>
+    </div>
+  </div>
+
+  <div id="print-root"></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

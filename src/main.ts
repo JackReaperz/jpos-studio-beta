@@ -1,33 +1,24 @@
 import "./styles.css";
 import Panzoom, { type PanzoomObject } from "@panzoom/panzoom";
 import Sortable from "sortablejs";
+import changelogRaw from "../CHANGELOG.md?raw";
 import { JPOS_BRAND_ASSETS } from "./brand-assets";
 import { SAMPLE_STATE } from "./sample";
 import { optionsEditor, matrixEditor, notesEditor } from "./editors";
 import { exportPoster, renderPoster } from "./poster";
-import { createStoryboardController, type StoryboardController } from "./storyboard-player";
-import { getObjectionBank, type ObjectionId } from "./decision-brief";
-import {
-  exportSpouseSheetPdf,
-  exportSpouseSheetPng,
-  renderLifeBriefView,
-  renderSpouseSheetModal,
-  renderWhatsDifferentModal,
-} from "./decision-brief-ui";
-import { buildStoryDeck } from "./story-engine";
-import {
-  buildStoryActHtml,
-  exportStoryPdf,
-  exportStoryWhatsAppCard,
-  renderStoryWorkspace,
-} from "./story-renderer";
 import { importQuotes } from "./import";
 import { askForPasswords, parseFilesWithUnlock } from "./unlock";
-import { dailyEstimate } from "./money";
 import { editAmounts, editCell, isCoverRow } from "./quote-edits";
 import { safeParse } from "valibot";
 import { proposalSchema } from "./model";
-import { buildCashValueRowsForYears, buildComparisonMatrix, sortQuotations } from "./mpos-parser";
+import { CONCEPT_FRAMES } from "./language";
+import {
+  applyCashValueYearsToMatrix,
+  buildComparisonMatrix,
+  parseYearList,
+  sortQuotations,
+  validateCashValueYearsInput,
+} from "./mpos-parser";
 import {
   autoFitSheet,
   buildNanoBananaPrompt,
@@ -38,25 +29,34 @@ import {
   preparePrintRoot,
   visiblePlan,
   setPlanTitle,
+  type AppointmentCloseOptions,
+  type ClosingStyleId,
+  type WhatsAppTemplateId,
 } from "./proposal-renderer";
 import {
   GUEST_PROFILE_ID,
+  clearDraft,
   deleteProfile,
   deleteQuoteFromLibrary,
   ensureProfilesMigrated,
   getActiveProfileId,
+  hasMeaningfulDraftContent,
   isSharedPcMode,
   listProfiles,
   listSavedQuotes,
-  loadActiveState,
-  saveActiveState,
+  loadDraft,
+  saveDraft,
   saveProfile,
   saveQuoteToLibrary,
   setActiveProfileId,
   setSharedPcMode,
   type AgentProfile,
+  type DraftEntry,
 } from "./storage";
 import { initHelpDialog, initQuickEdit, initSplitter } from "./workspace-ui";
+import { downloadRedactedDebugJson, isDebugMode } from "./debug-inspector";
+import { createClarityController, type PresentViewMode } from "./clarity-controller";
+import { createStoryboardController, type StoryboardController } from "./storyboard-player";
 import type { DocLang, Orientation, ParsedQuotation, PlanThemeId, ProductLine, ProposalState } from "./types";
 
 declare global {
@@ -70,25 +70,26 @@ window.addEventListener("error", (e) => window.__JPOS_ERRORS__.push(String(e.mes
 window.addEventListener("unhandledrejection", (e) => window.__JPOS_ERRORS__.push(String(e.reason || e)));
 
 let state: ProposalState = structuredClone(SAMPLE_STATE);
-let activeTab: "sheet" | "story" | "poster" | "pitch" = "sheet";
-let activeStoryActIdx = 0;
+let activeTab: "sheet" | "poster" | "pitch" = "sheet";
 let previewZoomMode: "width" | "page" = "width";
 let manualZoomMultiplier = 1.0;
 let uploadMode: "replace" | "append" = "replace";
 let loadedParsedQuotes: ParsedQuotation[] = [];
 const sources = new WeakMap<ProposalState["options"][number], ParsedQuotation>();
-let spotlightColIdx: number | null = null;
-let bridgeHighlightRows: number[] = [];
-let presentViewMode: "matrix" | "brief" | "storyboard" = "matrix";
-let briefHeroIdx = 0;
-let diffLeftIdx = 0;
-let diffRightIdx = 1;
-let spouseSelectedObjections: ObjectionId[] = [];
+const clarity = createClarityController(() => state);
 let storyboardCtrl: StoryboardController | null = null;
 let presentPanzoom: PanzoomObject | null = null;
 let autoSaveTimer: number | null = null;
 let activeProfileId: string = getActiveProfileId();
 let profilesCache: AgentProfile[] = [];
+let adviceEditLang: DocLang = "en";
+let activePitchTemplate: WhatsAppTemplateId = "followup";
+let pitchEnEdited = false;
+let pitchBmEdited = false;
+let pendingDraft: DraftEntry | null = null;
+let draftAutoSaveArmed = false;
+let hasUnsavedEdits = false;
+let swRegistration: ServiceWorkerRegistration | null = null;
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -101,10 +102,33 @@ function escAttr(v: unknown): string {
 }
 const escHtml = escAttr;
 
+function formatDraftTime(ts: number): string {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function showDraftBanner(draft: DraftEntry): void {
+  pendingDraft = draft;
+  const banner = el("draft-recovery-banner");
+  const text = el("draft-banner-text");
+  if (!banner || !text) return;
+  text.textContent = `Unsaved draft from ${formatDraftTime(draft.savedAt)} · ${draft.clientLabel} / ${draft.planLabel}`;
+  banner.classList.remove("hidden");
+}
+
+function hideDraftBanner(): void {
+  pendingDraft = null;
+  el("draft-recovery-banner")?.classList.add("hidden");
+}
+
 function scheduleAutoSave(): void {
+  if (!draftAutoSaveArmed) return;
+  if (hasMeaningfulDraftContent(state)) hasUnsavedEdits = true;
   if (autoSaveTimer !== null) window.clearTimeout(autoSaveTimer);
   autoSaveTimer = window.setTimeout(() => {
-    saveActiveState(state, activeProfileId)
+    saveDraft(state, activeProfileId)
       .then((saved) => {
         if (!saved) {
           el("decode-status").textContent =
@@ -112,7 +136,7 @@ function scheduleAutoSave(): void {
         }
       })
       .catch(() => {});
-  }, 400);
+  }, 800);
 }
 
 function setTheme(mode: string): void {
@@ -126,6 +150,33 @@ function setTheme(mode: string): void {
     toggleBtn.title = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
   }
   localStorage.setItem("jay_studio_theme", mode);
+}
+
+function renderDetectedRulesBar(): void {
+  const bar = el("detected-rules-bar");
+  if (!bar) return;
+  const rules = state.detected_rules || [];
+  if (rules.length === 0) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  const isBm = state.doc_lang === "bm";
+  bar.classList.remove("hidden");
+  bar.innerHTML =
+    `<span class="detected-rules-lbl">${isBm ? "Dikesan Automatik daripada PDF:" : "Auto-Detected from PDF:"}</span>` +
+    rules
+      .map(
+        (r) =>
+          `<span class="detected-rule-chip is-${escAttr(r.severity)}" title="${escAttr(r.snippet)}">${escHtml(isBm ? r.title_bm : r.title_en)}</span>`,
+      )
+      .join("");
+}
+
+function updateDebugExportVisibility(): void {
+  const bar = el("debug-export-bar");
+  if (!bar) return;
+  bar.classList.toggle("hidden", !(isDebugMode() && loadedParsedQuotes.length > 0));
 }
 
 function renderParseWarnings(): void {
@@ -155,13 +206,12 @@ function syncInputsFromState(): void {
   el<HTMLInputElement>("f-pay-term").value = state.payment_term || "";
   el<HTMLInputElement>("f-cov-term").value = state.coverage_term || "";
   el<HTMLInputElement>("f-date").value = state.illustration_date || "";
-  el<HTMLInputElement>("f-slot-en").value = state.meeting_slot_en || "";
-  el<HTMLInputElement>("f-slot-bm").value = state.meeting_slot_bm || "";
-  el<HTMLTextAreaElement>("f-advisor-note").value = state.advisor_note || "";
+  el<HTMLSelectElement>("f-concept-frame").value = state.concept_frame_key || "";
   el<HTMLInputElement>("f-campaign-en").value = state.campaign_banner || "";
   el<HTMLInputElement>("f-campaign-bm").value = state.campaign_banner_bm || "";
   el<HTMLInputElement>("f-show-branding").checked = state.show_branding !== false;
   el<HTMLInputElement>("f-show-pillars").checked = state.show_pillars !== false;
+  el<HTMLInputElement>("f-show-prepared-by").checked = state.show_prepared_by !== false;
   el<HTMLInputElement>("f-advisor-name").value = state.advisor_name || "";
   el<HTMLInputElement>("f-agency-phone").value =
     state.agency_phone || JPOS_BRAND_ASSETS.defaultAgencyPhone;
@@ -177,8 +227,10 @@ function syncInputsFromState(): void {
   document.querySelectorAll<HTMLButtonElement>("[data-lang-opt]").forEach((b) => {
     b.classList.toggle("active", b.dataset.langOpt === cleanLang);
   });
+  syncAdviceEditor(cleanLang);
 
   renderParseWarnings();
+  renderDetectedRulesBar();
   renderOptionsEditor();
   renderMatrixEditor();
   renderCustomFieldsEditor();
@@ -279,149 +331,87 @@ function scaleSheetToViewport(): void {
   el("btn-zoom-reset").textContent = `${Math.round(manualZoomMultiplier * 100)}%`;
 }
 
-function updateSpotlight() {
-  const popup = el("present-daily");
-  const selected =
-    spotlightColIdx === null ? undefined : state.options.filter((option) => !option.hidden)[spotlightColIdx];
-  const cost = selected && dailyEstimate(selected.annual_myr);
-  popup.hidden = !cost;
-  popup.dataset.colIdx = String(spotlightColIdx);
-  popup.textContent =
-    cost && selected
-      ? selected.label + (state.doc_lang === "bm" ? " · Anggaran RM" + cost + "/hari" : " · Est. RM" + cost + "/day")
-      : "";
-
-  el("present-sheet-host")
-    .querySelectorAll<HTMLElement>("[data-col-idx]:not([data-merged])")
-    .forEach((cell) => {
-      const focused = Number(cell.dataset.colIdx) === spotlightColIdx;
-      cell.classList.toggle("is-spotlight-col", focused);
-      cell.classList.toggle("is-dimmed-col", spotlightColIdx !== null && !focused);
-    });
+function syncDiffButtons(): void {
+  const on = clarity.state.diffsOnly;
+  const pBtn = el("btn-preview-diffs");
+  const prBtn = el("btn-present-diffs");
+  if (pBtn) {
+    pBtn.classList.toggle("is-active", on);
+    pBtn.setAttribute("aria-pressed", String(on));
+  }
+  if (prBtn) {
+    prBtn.classList.toggle("is-active", on);
+    prBtn.setAttribute("aria-pressed", String(on));
+  }
 }
 
-function applyBridgeRowHighlights(): void {
-  const host = el("present-sheet-host");
-  if (!host) return;
-  const set = new Set(bridgeHighlightRows);
-  host.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach((tr) => {
-    const cell = tr.querySelector<HTMLElement>("td[data-row-idx]");
-    const idx = cell ? Number(cell.dataset.rowIdx) : -1;
-    tr.classList.toggle("is-story-bridge-row", set.has(idx));
-  });
+function updateBridgeBanner(): void {
   const banner = el("present-bridge-banner");
-  if (banner) {
-    const hasRows = bridgeHighlightRows.length > 0 && !storyboardCtrl?.isOpen();
-    banner.classList.toggle("hidden", !hasRows);
-    const txt = el("present-bridge-text");
-    if (txt && hasRows) {
-      txt.textContent =
-        state.doc_lang === "bm"
-          ? `Disorot: ${bridgeHighlightRows.length} baris utama daripada cerita anda - ketik mana-mana lajur untuk semak`
-          : `Highlighted: ${bridgeHighlightRows.length} exact rows from your story - tap any column to inspect`;
-    }
+  if (!banner) return;
+  const rows = clarity.state.bridgeHighlightRows;
+  const show = rows.length > 0 && clarity.state.presentMode === "matrix" && !storyboardCtrl?.isOpen();
+  banner.classList.toggle("hidden", !show);
+  const txt = el("present-bridge-text");
+  if (txt && show) {
+    txt.textContent =
+      state.doc_lang === "bm"
+        ? `Disorot: ${rows.length} baris cerita`
+        : `Story highlight: ${rows.length} rows`;
   }
 }
 
-function getDefaultHeroIdx(): number {
-  const vis = state.options.filter((o) => !o.hidden);
-  const rec = vis.findIndex((o) => o.recommended);
-  return rec >= 0 ? rec : 0;
+function updateSpotlight(): void {
+  clarity.applyMatrixDecorations(el("tab-sheet"));
+  clarity.applyMatrixDecorations(el("present-sheet-host"));
+  clarity.renderSpotlightCard(el("preview-spotlight-bar"));
+  clarity.renderSpotlightCard(el("present-daily"));
+  syncDiffButtons();
+  updateBridgeBanner();
 }
 
-function openDiffModal(): void {
-  const vis = state.options.filter((o) => !o.hidden);
-  if (vis.length < 2) return;
-  const backdrop = el("present-diff-modal");
-  if (diffLeftIdx >= vis.length) diffLeftIdx = 0;
-  if (diffRightIdx >= vis.length || diffRightIdx === diffLeftIdx) {
-    diffRightIdx = diffLeftIdx === 0 ? 1 : 0;
+function setPreviewClarityMode(mode: "matrix" | "brief"): void {
+  clarity.state.previewMode = mode;
+  const sheetWrap = el("tab-sheet-wrap");
+  const briefHost = el("preview-brief-host");
+  const briefBtn = el("btn-preview-brief");
+  const isBrief = mode === "brief" && activeTab === "sheet";
+  if (activeTab === "sheet") {
+    sheetWrap.classList.toggle("hidden", isBrief);
+    briefHost?.classList.toggle("hidden", !isBrief);
+  } else {
+    briefHost?.classList.add("hidden");
   }
-  const render = () => {
-    renderWhatsDifferentModal(
-      backdrop,
-      state,
-      diffLeftIdx,
-      diffRightIdx,
-      (l, r) => {
-        diffLeftIdx = l;
-        diffRightIdx = r;
-        render();
-      },
-      () => backdrop.classList.add("hidden"),
-    );
-  };
-  render();
-}
-
-function openSpouseModal(): void {
-  const vis = state.options.filter((o) => !o.hidden);
-  if (briefHeroIdx >= vis.length) briefHeroIdx = getDefaultHeroIdx();
-  if (spouseSelectedObjections.length === 0) {
-    spouseSelectedObjections = getObjectionBank(state, briefHeroIdx).defaults;
+  if (briefBtn) {
+    briefBtn.classList.toggle("is-active", mode === "brief");
+    briefBtn.setAttribute("aria-pressed", String(mode === "brief"));
   }
-  const backdrop = el("present-spouse-modal");
-  const render = () => {
-    renderSpouseSheetModal(backdrop, state, briefHeroIdx, spouseSelectedObjections, {
-      onChangeHero: (idx) => {
-        briefHeroIdx = idx;
-        render();
-      },
-      onToggleObjection: (id) => {
-        if (spouseSelectedObjections.includes(id)) {
-          if (spouseSelectedObjections.length > 1) {
-            spouseSelectedObjections = spouseSelectedObjections.filter((x) => x !== id);
-          }
-        } else {
-          spouseSelectedObjections = [...spouseSelectedObjections, id].slice(-3);
-        }
-        render();
-      },
-      onExportPng: () => {
-        exportSpouseSheetPng(state, briefHeroIdx, spouseSelectedObjections).catch(() => {});
-      },
-      onExportPdf: () => {
-        exportSpouseSheetPdf(state, briefHeroIdx, spouseSelectedObjections);
-      },
-      onClose: () => backdrop.classList.add("hidden"),
+  if (isBrief) {
+    el("sheet-overflow").hidden = true;
+    clarity.renderBriefInto(briefHost, {
+      compactMode: true,
+      onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+      onBackToMatrix: () => setPreviewClarityMode("matrix"),
     });
-  };
-  render();
+  } else if (activeTab === "sheet") {
+    scaleSheetToViewport();
+    updateSpotlight();
+  }
 }
 
-function renderPresentBrief(): void {
-  const host = el("present-brief-host");
-  if (!host) return;
-  const vis = state.options.filter((o) => !o.hidden);
-  if (briefHeroIdx >= vis.length) briefHeroIdx = getDefaultHeroIdx();
-  renderLifeBriefView(host, state, briefHeroIdx, {
-    onSelectHero: (idx) => {
-      briefHeroIdx = idx;
-      renderPresentBrief();
-    },
-    onOpenDiff: () => openDiffModal(),
-    onOpenSpouse: () => openSpouseModal(),
-    onBackToMatrix: () => {
-      setPresentViewMode("matrix");
-      renderPresentSheet();
-    },
-  });
-}
-
-function setPresentViewMode(mode: "matrix" | "brief" | "storyboard"): void {
-  presentViewMode = mode;
+function setPresentViewMode(mode: PresentViewMode): void {
+  clarity.state.presentMode = mode;
   const sbHost = el("present-storyboard-host");
   const briefHost = el("present-brief-host");
   const stage = el("present-stage");
   const btnMatrix = el("btn-present-matrix");
   const btnBrief = el("btn-present-brief");
   const btnStory = el("btn-present-storyboard");
-  const btnDiff = el("btn-present-diff");
 
   if (!storyboardCtrl) {
     storyboardCtrl = createStoryboardController(sbHost, (heroColIdx, rows) => {
-      spotlightColIdx = heroColIdx;
-      bridgeHighlightRows = rows;
+      clarity.state.spotlightColIdx = heroColIdx;
+      clarity.state.baselineColIdx = heroColIdx > 0 ? heroColIdx - 1 : 0;
+      clarity.state.bridgeHighlightRows = rows;
       setPresentViewMode("matrix");
       renderPresentSheet();
     });
@@ -430,26 +420,32 @@ function setPresentViewMode(mode: "matrix" | "brief" | "storyboard"): void {
   const isStory = mode === "storyboard";
   const isBrief = mode === "brief";
   const isMatrix = mode === "matrix";
-  const visCount = state.options.filter((o) => !o.hidden).length;
-
   sbHost.classList.toggle("hidden", !isStory);
   briefHost?.classList.toggle("hidden", !isBrief);
   stage.classList.toggle("hidden", !isMatrix);
   btnMatrix?.classList.toggle("is-active", isMatrix);
   btnBrief?.classList.toggle("is-active", isBrief);
   btnStory?.classList.toggle("is-active", isStory);
-  if (btnDiff) btnDiff.classList.toggle("hidden", visCount < 2);
 
   if (isStory) {
+    el("present-daily").hidden = true;
     el("present-bridge-banner")?.classList.add("hidden");
     storyboardCtrl.open(state);
   } else {
     storyboardCtrl.close();
     if (isBrief) {
+      el("present-daily").hidden = true;
       el("present-bridge-banner")?.classList.add("hidden");
-      renderPresentBrief();
+      clarity.renderBriefInto(briefHost, {
+        compactMode: false,
+        onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+        onBackToMatrix: () => {
+          setPresentViewMode("matrix");
+          renderPresentSheet();
+        },
+      });
     } else {
-      applyBridgeRowHighlights();
+      updateSpotlight();
     }
   }
 }
@@ -457,24 +453,30 @@ function setPresentViewMode(mode: "matrix" | "brief" | "storyboard"): void {
 function renderPresentSheet(): void {
   const overlay = el("present-overlay");
   if (overlay.classList.contains("hidden")) return;
-  if (presentViewMode === "storyboard" && storyboardCtrl?.isOpen()) {
+  if (clarity.state.presentMode === "storyboard" && storyboardCtrl?.isOpen()) {
     storyboardCtrl.refresh(state);
     return;
   }
-  if (presentViewMode === "brief") {
-    renderPresentBrief();
+  if (clarity.state.presentMode === "brief") {
+    clarity.renderBriefInto(el("present-brief-host"), {
+      compactMode: false,
+      onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+      onBackToMatrix: () => {
+        setPresentViewMode("matrix");
+        renderPresentSheet();
+      },
+    });
     return;
   }
   const host = el("present-sheet-host");
   host.innerHTML = buildSummarySheetHtml(state);
   updateSpotlight();
-  applyBridgeRowHighlights();
   const sheet = host.querySelector<HTMLElement>(".proposal-sheet");
   if (sheet) {
     autoFitSheet(sheet);
     const rawW = sheet.offsetWidth;
     const rawH = sheet.offsetHeight;
-    const fitScale = Math.min((window.innerWidth - 32) / rawW, (window.innerHeight - 92) / rawH, 1.15);
+    const fitScale = Math.min((window.innerWidth - 32) / rawW, (window.innerHeight - 156) / rawH, 1.15);
     if (presentPanzoom) presentPanzoom.destroy();
     presentPanzoom = Panzoom(host, {
       maxScale: 3.2,
@@ -487,14 +489,8 @@ function renderPresentSheet(): void {
 
 function openPresentMode(): void {
   el("more-menu").removeAttribute("open");
-  spotlightColIdx = null;
-  bridgeHighlightRows = [];
-  briefHeroIdx = getDefaultHeroIdx();
-  diffLeftIdx = briefHeroIdx > 0 ? briefHeroIdx - 1 : 0;
-  diffRightIdx = briefHeroIdx > 0 ? briefHeroIdx : 1;
-  spouseSelectedObjections = getObjectionBank(state, briefHeroIdx).defaults;
-  el("present-diff-modal")?.classList.add("hidden");
-  el("present-spouse-modal")?.classList.add("hidden");
+  clarity.resetOnOpenPresent();
+  el("spouse-modal")?.classList.add("hidden");
   const overlay = el("present-overlay");
   overlay.classList.remove("hidden");
   setPresentViewMode("matrix");
@@ -507,12 +503,12 @@ function openPresentMode(): void {
 function closePresentMode(): void {
   const overlay = el("present-overlay");
   overlay.classList.add("hidden");
-  spotlightColIdx = null;
-  bridgeHighlightRows = [];
-  el("present-diff-modal")?.classList.add("hidden");
-  el("present-spouse-modal")?.classList.add("hidden");
+  clarity.clearSpotlight();
+  clarity.state.bridgeHighlightRows = [];
   storyboardCtrl?.close();
+  el("spouse-modal")?.classList.add("hidden");
   el("present-bridge-banner")?.classList.add("hidden");
+  updateSpotlight();
   if (presentPanzoom) {
     presentPanzoom.destroy();
     presentPanzoom = null;
@@ -522,23 +518,59 @@ function closePresentMode(): void {
   }
 }
 
+function getMeetingOptions(): AppointmentCloseOptions {
+  return {
+    date1: el<HTMLInputElement>("f-meet-date-1")?.value || "",
+    time1: el<HTMLInputElement>("f-meet-time-1")?.value || "",
+    date2: el<HTMLInputElement>("f-meet-date-2")?.value || "",
+    time2: el<HTMLInputElement>("f-meet-time-2")?.value || "",
+    location: el<HTMLInputElement>("f-meet-location")?.value || "",
+    closingStyle: (el<HTMLSelectElement>("f-meet-close-style")?.value as ClosingStyleId) || "direct",
+  };
+}
+
+function renderWhatsAppPitches(forceResetEn = false, forceResetBm = false): void {
+  const pitches = buildWhatsAppPitches(state, activePitchTemplate, getMeetingOptions());
+  const enTa = el<HTMLTextAreaElement>("pitch-en-pre");
+  const bmTa = el<HTMLTextAreaElement>("pitch-bm-pre");
+  if (enTa && (forceResetEn || !pitchEnEdited)) {
+    enTa.value = pitches.en;
+    enTa.textContent = pitches.en;
+    if (forceResetEn) pitchEnEdited = false;
+  }
+  if (bmTa && (forceResetBm || !pitchBmEdited)) {
+    bmTa.value = pitches.bm;
+    bmTa.textContent = pitches.bm;
+    if (forceResetBm) pitchBmEdited = false;
+  }
+}
+
 function renderPreview(): void {
   const terms = getTerminology(state.product_line);
   el("line-pill").textContent = terms.operator;
 
   el("tab-sheet").innerHTML = buildSummarySheetHtml(state);
   scaleSheetToViewport();
+  if (clarity.state.previewMode === "brief" && activeTab === "sheet") {
+    clarity.renderBriefInto(el("preview-brief-host"), {
+      compactMode: true,
+      onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+      onBackToMatrix: () => setPreviewClarityMode("matrix"),
+    });
+  } else {
+    updateSpotlight();
+  }
   preparePrintRoot(state);
   renderPresentSheet();
-  renderStoryTab();
-  renderStoryPresentView();
 
   el<HTMLTextAreaElement>("nb-prompt-textarea").value = buildNanoBananaPrompt(state);
   renderPoster(el("poster-preview"), state);
+  const lightbox = el<HTMLDialogElement>("poster-lightbox-dialog");
+  if (lightbox?.open) {
+    renderPoster(el("poster-lightbox-host"), state);
+  }
 
-  const pitches = buildWhatsAppPitches(state);
-  el("pitch-en-pre").textContent = pitches.en;
-  el("pitch-bm-pre").textContent = pitches.bm;
+  renderWhatsAppPitches();
 
   scheduleAutoSave();
 }
@@ -553,26 +585,95 @@ function clearSources() {
   el("file-chips").replaceChildren();
   el("raw-preview-text").textContent = "";
   el("raw-drawer").classList.add("hidden");
+  updateDebugExportVisibility();
+}
+
+function syncAdviceEditor(lang: DocLang): void {
+  adviceEditLang = lang;
+  document.querySelectorAll<HTMLButtonElement>("[data-advice-lang]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.adviceLang === lang);
+  });
+  const ta = el<HTMLTextAreaElement>("f-advisor-note");
+  if (!ta) return;
+  ta.value = lang === "bm" ? state.advisor_note_bm || "" : state.advisor_note || "";
+  ta.placeholder =
+    lang === "bm"
+      ? "Optional Bahasa Melayu advice (falls back to EN if empty)"
+      : "Optional advisor recommendation (EN)";
+}
+
+function setDecodeProgress(
+  mode: "hidden" | "indeterminate" | "determinate",
+  percent = 0,
+  statusText?: string,
+): void {
+  const wrap = el("decode-progress-wrap");
+  const bar = el("decode-progress-bar");
+  const status = el("decode-status");
+  if (statusText !== undefined && status) status.textContent = statusText;
+  if (!wrap || !bar) return;
+  if (mode === "hidden") {
+    wrap.classList.add("hidden");
+    bar.classList.remove("is-indeterminate");
+    bar.style.width = "0%";
+    wrap.setAttribute("aria-valuenow", "0");
+    return;
+  }
+  wrap.classList.remove("hidden");
+  if (mode === "indeterminate") {
+    bar.classList.add("is-indeterminate");
+    bar.style.width = "38%";
+    wrap.removeAttribute("aria-valuenow");
+  } else {
+    const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+    bar.classList.remove("is-indeterminate");
+    bar.style.width = `${clamped}%`;
+    wrap.setAttribute("aria-valuenow", String(clamped));
+  }
 }
 
 async function handleFiles(fileList: FileList | null) {
   if (!fileList?.length) return;
   const version = ++importVersion;
-  const status = el("decode-status");
-  status.textContent = "Reading quotations with PDF Oxide…";
+  const files = Array.from(fileList);
+  setDecodeProgress("indeterminate", 15, "Loading PDF engine...");
   try {
-    const newQuotes = await parseFilesWithUnlock(Array.from(fileList), askForPasswords);
+    const newQuotes = await parseFilesWithUnlock(files, askForPasswords, (evt) => {
+      if (version !== importVersion) return;
+      if (evt.stage === "engine") {
+        setDecodeProgress("indeterminate", 15, "Loading PDF engine...");
+      } else if (evt.stage === "file") {
+        const pct = Math.round(((evt.current - 0.5) / Math.max(1, evt.total)) * 80) + 10;
+        setDecodeProgress(
+          "determinate",
+          pct,
+          `Decoding PDF ${evt.current} of ${evt.total} (${evt.filename || "PDF"})...`,
+        );
+      } else if (evt.stage === "unlock") {
+        setDecodeProgress("determinate", 88, "Waiting for password unlock...");
+      }
+    });
+    if (version !== importVersion) return;
+    setDecodeProgress("determinate", 95, "Building comparison matrix...");
     const result = importQuotes(newQuotes, state, uploadMode === "append" ? loadedParsedQuotes : []);
     if (version !== importVersion) return;
     loadedParsedQuotes = result.quotes;
     appendButton.disabled = false;
     state = result.proposal;
     sortQuotations(result.quotes).forEach((q, i) => sources.set(state.options[i], q));
+    hideDraftBanner();
+    void clearDraft(activeProfileId);
   } catch (error) {
-    if (version === importVersion)
-      status.textContent = "Proposal unchanged. " + (error instanceof Error ? error.message : String(error));
+    if (version === importVersion) {
+      setDecodeProgress(
+        "hidden",
+        0,
+        "Proposal unchanged. " + (error instanceof Error ? error.message : String(error)),
+      );
+    }
     return;
   }
+  setDecodeProgress("hidden");
   showSources();
   syncInputsFromState();
 }
@@ -584,6 +685,7 @@ function showSources() {
   el("raw-preview-text").textContent = state.raw_preview || "";
   el("raw-drawer").classList.remove("hidden");
   el("decode-status").textContent = "Imported " + loadedParsedQuotes.length + " MPOS PDF(s).";
+  updateDebugExportVisibility();
 }
 
 // Upload & Mode Controls
@@ -651,9 +753,6 @@ const fieldMap: Array<[string, keyof ProposalState]> = [
   ["f-pay-term", "payment_term"],
   ["f-cov-term", "coverage_term"],
   ["f-date", "illustration_date"],
-  ["f-slot-en", "meeting_slot_en"],
-  ["f-slot-bm", "meeting_slot_bm"],
-  ["f-advisor-note", "advisor_note"],
   ["f-campaign-en", "campaign_banner"],
   ["f-campaign-bm", "campaign_banner_bm"],
   ["f-advisor-name", "advisor_name"],
@@ -663,7 +762,7 @@ const fieldMap: Array<[string, keyof ProposalState]> = [
 
 fieldMap.forEach(([id, key]) => {
   const node = el<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id);
-  node.addEventListener("input", () => {
+  const handleFieldUpdate = () => {
     const val = node.value;
     if (key === "age") {
       state.age = val === "" ? "" : Number(val);
@@ -673,7 +772,6 @@ fieldMap.forEach(([id, key]) => {
       setPlanTitle(state, val);
     } else if (key === "plan_theme") {
       state.plan_theme = val as PlanThemeId;
-      state.is_multi_plan = val === "multi";
     } else {
       (state as unknown as Record<string, string>)[key] = val;
     }
@@ -681,7 +779,11 @@ fieldMap.forEach(([id, key]) => {
       syncBrandingToActiveProfile();
     }
     renderPreview();
-  });
+  };
+  node.addEventListener("input", handleFieldUpdate);
+  if (node.tagName === "SELECT") {
+    node.addEventListener("change", handleFieldUpdate);
+  }
 });
 
 el<HTMLInputElement>("f-show-branding").addEventListener("change", () => {
@@ -690,6 +792,10 @@ el<HTMLInputElement>("f-show-branding").addEventListener("change", () => {
 });
 el<HTMLInputElement>("f-show-pillars").addEventListener("change", () => {
   state.show_pillars = el<HTMLInputElement>("f-show-pillars").checked;
+  renderPreview();
+});
+el<HTMLInputElement>("f-show-prepared-by").addEventListener("change", () => {
+  state.show_prepared_by = el<HTMLInputElement>("f-show-prepared-by").checked;
   renderPreview();
 });
 
@@ -710,65 +816,46 @@ function bindLogoSwap(inputId: string, stateKey: "custom_ge_logo" | "custom_il_l
 bindLogoSwap("f-swap-ge-logo", "custom_ge_logo");
 bindLogoSwap("f-swap-il-logo", "custom_il_logo");
 
-const CONCEPT_FRAMES: Record<string, { en: string; bm: string }> = {
-  circle_of_life: {
-    en: "Circle of Life: Everything you work hard for depends on one engine, your income. Protecting that income keeps your commitments, lifestyle, and family plans steady even if health stops you from working.",
-    bm: "Circle of Life: Segala komitmen dan impian keluarga bergantung pada satu enjin utama iaitu pendapatan anda. Perlindungan ini memastikan aliran kewangan terus stabil walaupun kesihatan terjejas.",
-  },
-  med_protect: {
-    en: "Medical Protection: A medical card is not only about paying hospital bills, it keeps your hard-earned savings intact when unexpected medical costs hit (terms and waiting periods follow official PDS).",
-    bm: "Perlindungan Perubatan: Kad perubatan bukan sekadar membayar bil hospital, ia melindungi simpanan anda daripada habis apabila kos rawatan tidak dijangka berlaku (tertakluk kepada PDS rasmi).",
-  },
-  emergency_vs_takaful: {
-    en: "Emergency Fund vs Takaful: Savings and protection have different jobs. Your emergency fund handles short-term hiccups; Takaful absorbs major medical or critical illness shocks so years of savings stay untouched.",
-    bm: "Dana Kecemasan vs Takaful: Simpanan dan perlindungan mempunyai peranan berbeza. Dana kecemasan untuk keperluan segera, manakala Takaful menanggung risiko besar agar simpanan bertahun tidak terusik.",
-  },
-  debt_cancel: {
-    en: "Debt Cancellation: Having debt is normal for working adults. The real question is what happens to those loans and monthly commitments if income stops. This plan creates instant funds so your family keeps the assets, not the debt.",
-    bm: "Pelupusan Hutang (Debt Cancellation): Mempunyai komitmen adalah perkara biasa. Persoalannya siapa yang menanggung bayaran bulanan jika pendapatan terhenti. Pelan ini menyediakan dana segera supaya keluarga mewarisi aset, bukan hutang.",
-  },
-  fathers_concept: {
-    en: "Father's Concept (Income Protection): A medical card pays the hospital, not household bills. Protecting 5 to 10 years of income makes sure the monthly paycheck keeps arriving for the people counting on you.",
-    bm: "Konsep Perlindungan Pendapatan: Kad perubatan membayar pihak hospital, bukan bil rumah dan belanja dapur. Perlindungan pendapatan 5 hingga 10 tahun memastikan keluarga terus terjaga.",
-  },
-  life_four_needs: {
-    en: "L.I.F.E. Four Needs: Structured protection covering Liabilities (debts), Income replacement, Final expenses, and Education funding so no major gap is left behind.",
-    bm: "Konsep L.I.F.E.: Perlindungan menyeluruh yang merangkumi Liabiliti (hutang), Penggantian Pendapatan, Kos Akhir, dan Dana Pendidikan anak-anak.",
-  },
-  roots_trees: {
-    en: "Roots & Trees (Wealth Building & Retirement): While you are working, you build the tree. Later in life, the tree provides shade and stability. Projected cash values are non-guaranteed and follow official PDS.",
-    bm: "Roots & Trees (Pembinaan Aset & Persaraan): Semasa bekerja, kita membina pokok. Di usia persaraan, pokok itu memberi teduhan kewangan. Nilai tunai unjuran adalah tidak dijamin dan tertakluk kepada PDS rasmi.",
-  },
-  flow_of_water: {
-    en: "Flow of Water (Wealth Distribution & Hibah): Having assets and having fast cash available when family needs it are two different things. Hibah provides immediate liquidity straight to beneficiaries without estate delays.",
-    bm: "Flow of Water (Agihan Harta & Hibah): Mempunyai aset dan mempunyai tunai segera adalah dua perkara berbeza. Hibah memberi kecairan tunai terus kepada penerima tanpa menunggu proses pembahagian harta pusaka yang panjang.",
-  },
-  education_fund: {
-    en: "Education Funding: Sets aside a disciplined path for your child's tertiary education while protecting the plan with waiver benefits so their studies stay on track no matter what happens.",
-    bm: "Dana Pendidikan: Membina tabung pendidikan anak secara berdisiplin dengan perlindungan pengecualian caruman agar masa depan pelajaran mereka kekal terjamin.",
-  },
-  co_medical: {
-    en: "Company Medical Layer 2: Keep your employer card as Layer 1 and pair a personal RM3k/RM20k deductible backup (which auto-drops at age 60) so coverage stays with you if you change jobs or retire.",
-    bm: "Sandaran Perubatan Syarikat (Lapisan Kedua): Kekalkan kad syarikat sebagai lapisan pertama dan miliki kad peribadi berdeduktibel (turun automatik pada umur 60) supaya perlindungan kekal milik anda.",
-  },
-  biz_owner: {
-    en: "Business & Income Engine: Without employer sick leave or group cover, personal CI cash plus medical protection shields both household commitments and business cashflow.",
-    bm: "Pemilik Perniagaan: Tanpa cuti sakit bergaji atau kad syarikat, perlindungan penyakit kritikal dan perubatan peribadi melindungi aliran tunai rumah serta perniagaan.",
-  },
-  majestik: {
-    en: "Disciplined Goal Saver (i-Great Majestik): Fixed contribution term with Guaranteed Issuance Offer (GIO) and yearly boosters when paid on time (subject to terms in PDS).",
-    bm: "Simpanan Matlamat Berdisiplin (i-Great Majestik): Tempoh sumbangan tetap dengan Tawaran Pengeluaran Terjamin (GIO) serta penggalak tahunan mengikut terma PDS.",
-  },
-};
-
 el<HTMLSelectElement>("f-concept-frame").addEventListener("change", () => {
   const k = el<HTMLSelectElement>("f-concept-frame").value;
+  state.concept_frame_key = k || "";
   if (k && CONCEPT_FRAMES[k]) {
-    const isBm = String(state.doc_lang || "en").toLowerCase() === "bm";
-    state.advisor_note = isBm ? CONCEPT_FRAMES[k].bm : CONCEPT_FRAMES[k].en;
-    el<HTMLTextAreaElement>("f-advisor-note").value = state.advisor_note;
+    state.advisor_note = CONCEPT_FRAMES[k].en;
+    state.advisor_note_bm = CONCEPT_FRAMES[k].bm;
+    syncAdviceEditor(adviceEditLang);
     renderPreview();
   }
+});
+
+el<HTMLTextAreaElement>("f-advisor-note").addEventListener("input", () => {
+  const val = el<HTMLTextAreaElement>("f-advisor-note").value;
+  if (adviceEditLang === "bm") {
+    state.advisor_note_bm = val;
+  } else {
+    state.advisor_note = val;
+  }
+  state.concept_frame_key = "";
+  el<HTMLSelectElement>("f-concept-frame").value = "";
+  renderPreview();
+});
+
+document.querySelectorAll<HTMLButtonElement>("[data-advice-lang]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const nextLang: DocLang = btn.dataset.adviceLang === "bm" ? "bm" : "en";
+    syncAdviceEditor(nextLang);
+  });
+});
+
+el("btn-clear-advice").addEventListener("click", () => {
+  if (adviceEditLang === "bm") {
+    state.advisor_note_bm = "";
+  } else {
+    state.advisor_note = "";
+  }
+  state.concept_frame_key = "";
+  el<HTMLSelectElement>("f-concept-frame").value = "";
+  el<HTMLTextAreaElement>("f-advisor-note").value = "";
+  renderPreview();
 });
 
 // Options Editor Events
@@ -908,33 +995,20 @@ el("matrix-edit-list").addEventListener("click", (e) => {
   }
 });
 
-function parseYearList(str: string): number[] {
-  return String(str || "")
-    .split(/[\s,/]+/)
-    .map((x) => Number(x.trim()))
-    .filter((n) => Number.isFinite(n) && n > 0 && n <= 100);
-}
-
 function applyCashValueYears(yearStr: string): void {
-  const yrs = parseYearList(yearStr);
-  if (!yrs.length) return;
-  state.cash_value_years = yrs.join(", ");
-  el<HTMLInputElement>("f-cv-years").value = state.cash_value_years;
-  const nonCvRows = (state.matrix_rows || []).filter(
-    (r) =>
-      !/cash\s*value|nilai\s*tunai/i.test(String(r.section || "")) &&
-      !/^Year\s+\d+\s+Cash\s+Value/i.test(String(r.label || "")),
-  );
-  let newCvRows = buildCashValueRowsForYears(state.options, yrs);
-  if (newCvRows.length === 0) {
-    const n = (state.options || []).length;
-    newCvRows = yrs.map((yr) => ({
-      section: "Projected Cash Value (Scenario Y) (Non-Guaranteed)",
-      label: `Year ${yr} Cash Value`,
-      values: Array(n).fill(""),
-    }));
+  const lang: DocLang = state.doc_lang === "bm" ? "bm" : "en";
+  const validation = validateCashValueYearsInput(yearStr, state.options || [], lang);
+  const feedbackEl = el("cv-years-feedback");
+  if (feedbackEl) {
+    feedbackEl.textContent = validation.message;
+    feedbackEl.classList.toggle("is-error", validation.isError);
   }
-  state.matrix_rows = [...nonCvRows, ...newCvRows];
+  if (!validation.validYears.length) return;
+
+  state.show_cash_value = true;
+  state.cash_value_years = validation.validYears.join(", ");
+  el<HTMLInputElement>("f-cv-years").value = state.cash_value_years;
+  state.matrix_rows = applyCashValueYearsToMatrix(state.matrix_rows || [], state.options || [], validation.validYears);
   renderMatrixEditor();
   renderPreview();
 }
@@ -1072,6 +1146,26 @@ el("btn-add-custom").addEventListener("click", () => {
   renderCustomFieldsEditor();
 });
 
+function addPresetCustomNote(label: string, value: string): void {
+  state.custom_fields = state.custom_fields || [];
+  const exists = state.custom_fields.some((f) => f.label.trim().toLowerCase() === label.toLowerCase());
+  if (exists) return;
+  state.custom_fields.push({ label, value });
+  renderCustomFieldsEditor();
+  renderPreview();
+}
+
+el("btn-note-early-ci").addEventListener("click", () => {
+  addPresetCustomNote("Early CI Cap", "Severity 25% up to RM50,000 | Severity 50% up to RM100,000");
+});
+
+el("btn-note-accel-ci").addEventListener("click", () => {
+  addPresetCustomNote(
+    "Accelerated CI Notice",
+    "Claims under an accelerating CI rider reduce the Basic Death/TPD Sum Covered.",
+  );
+});
+
 // Toolbar, Language, Layout, Zoom
 function setDocLang(lang: string): void {
   const clean: DocLang = String(lang || "en").toLowerCase() === "bm" ? "bm" : "en";
@@ -1079,6 +1173,15 @@ function setDocLang(lang: string): void {
   document.querySelectorAll<HTMLButtonElement>("[data-lang-opt]").forEach((b) => {
     b.classList.toggle("active", b.dataset.langOpt === clean);
   });
+  syncAdviceEditor(clean);
+  renderMatrixEditor();
+  renderDetectedRulesBar();
+  const feedbackEl = el("cv-years-feedback");
+  if (feedbackEl && feedbackEl.textContent) {
+    const v = validateCashValueYearsInput(el<HTMLInputElement>("f-cv-years").value, state.options || [], clean);
+    feedbackEl.textContent = v.message;
+    feedbackEl.classList.toggle("is-error", v.isError);
+  }
   renderPreview();
 }
 document.querySelectorAll<HTMLButtonElement>("[data-lang-opt]").forEach((btn) => {
@@ -1140,17 +1243,90 @@ el("btn-present-zin").addEventListener("click", () => presentPanzoom?.zoomIn());
 el("btn-present-zout").addEventListener("click", () => presentPanzoom?.zoomOut());
 el("btn-present-zreset").addEventListener("click", () => renderPresentSheet());
 
+el("btn-present-story-shortcut")?.addEventListener("click", () => {
+  openPresentMode();
+  setPresentViewMode("storyboard");
+});
+el("btn-present-matrix")?.addEventListener("click", () => {
+  setPresentViewMode("matrix");
+  renderPresentSheet();
+});
+el("btn-present-brief")?.addEventListener("click", () => {
+  setPresentViewMode("brief");
+});
+el("btn-present-storyboard")?.addEventListener("click", () => {
+  setPresentViewMode("storyboard");
+});
+el("btn-present-diffs")?.addEventListener("click", () => {
+  clarity.toggleDiffsOnly();
+  updateSpotlight();
+});
+el("btn-preview-diffs")?.addEventListener("click", () => {
+  clarity.toggleDiffsOnly();
+  updateSpotlight();
+});
+el("btn-preview-brief")?.addEventListener("click", () => {
+  if (activeTab !== "sheet") {
+    document.querySelector<HTMLButtonElement>('.tab-btn[data-tab="sheet"]')?.click();
+  }
+  setPreviewClarityMode(clarity.state.previewMode === "brief" ? "matrix" : "brief");
+});
+el("btn-preview-spouse")?.addEventListener("click", () => clarity.openSpouseModal(el("spouse-modal")));
+el("btn-present-spouse")?.addEventListener("click", () => clarity.openSpouseModal(el("spouse-modal")));
+el("btn-clear-bridge")?.addEventListener("click", () => {
+  clarity.state.bridgeHighlightRows = [];
+  updateSpotlight();
+});
+
 el("present-sheet-host").addEventListener("click", (e) => {
   const cellEl = (e.target as HTMLElement).closest<HTMLElement>("[data-col-idx]");
   if (!cellEl || cellEl.hasAttribute("data-merged")) return;
   const idx = Number(cellEl.dataset.colIdx);
   if (!Number.isFinite(idx)) return;
-  spotlightColIdx = spotlightColIdx === idx ? null : idx;
+  clarity.toggleSpotlightColumn(idx);
   updateSpotlight();
 });
 
+el("tab-sheet").addEventListener("click", (e) => {
+  if (document.body.classList.contains("edit-mode")) return;
+  const cellEl = (e.target as HTMLElement).closest<HTMLElement>("[data-col-idx]");
+  if (!cellEl || cellEl.hasAttribute("data-merged")) return;
+  const idx = Number(cellEl.dataset.colIdx);
+  if (!Number.isFinite(idx)) return;
+  clarity.toggleSpotlightColumn(idx);
+  updateSpotlight();
+});
+
+el("present-daily").addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("[data-spotlight-cycle]")) {
+    clarity.cycleBaseline();
+    updateSpotlight();
+  }
+});
+el("preview-spotlight-bar").addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("[data-spotlight-cycle]")) {
+    clarity.cycleBaseline();
+    updateSpotlight();
+  }
+});
+
+el("btn-quick-edit")?.addEventListener("click", () => {
+  window.setTimeout(() => {
+    if (document.body.classList.contains("edit-mode")) {
+      clarity.clearSpotlight();
+      updateSpotlight();
+    }
+  }, 0);
+});
+
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !el("present-overlay").classList.contains("hidden")) {
+  if (e.key !== "Escape") return;
+  const spouse = el("spouse-modal");
+  if (spouse && !spouse.classList.contains("hidden")) {
+    spouse.classList.add("hidden");
+    return;
+  }
+  if (!el("present-overlay").classList.contains("hidden")) {
     closePresentMode();
   }
 });
@@ -1296,11 +1472,14 @@ function buildBlankState(): ProposalState {
     illustration_date: "",
     meeting_slot_en: "our chat tomorrow",
     meeting_slot_bm: "sesi kita esok",
+    concept_frame_key: "",
     advisor_note: "",
+    advisor_note_bm: "",
     campaign_banner: "",
     campaign_banner_bm: "",
     show_branding: true,
     show_pillars: true,
+    show_prepared_by: state.show_prepared_by !== false,
     advisor_name: state.advisor_name || "",
     agency_phone: state.agency_phone || JPOS_BRAND_ASSETS.defaultAgencyPhone,
     agency_address: state.agency_address || JPOS_BRAND_ASSETS.defaultAgencyAddress,
@@ -1365,15 +1544,15 @@ el("btn-theme-toggle")?.addEventListener("click", () => {
 
 document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    activeTab = (btn.dataset.tab as "sheet" | "story" | "poster" | "pitch") || "sheet";
+    activeTab = (btn.dataset.tab as "sheet" | "poster" | "pitch") || "sheet";
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    el("tab-sheet-wrap").classList.toggle("hidden", activeTab !== "sheet");
-    if (activeTab !== "sheet") el("sheet-overflow").hidden = true;
-    el("tab-story").classList.toggle("hidden", activeTab !== "story");
+    const showBrief = activeTab === "sheet" && clarity.state.previewMode === "brief";
+    el("tab-sheet-wrap").classList.toggle("hidden", activeTab !== "sheet" || showBrief);
+    el("preview-brief-host")?.classList.toggle("hidden", !showBrief);
+    if (activeTab !== "sheet" || showBrief) el("sheet-overflow").hidden = true;
     el("tab-poster").classList.toggle("hidden", activeTab !== "poster");
     el("tab-pitch").classList.toggle("hidden", activeTab !== "pitch");
-    if (activeTab === "sheet") scaleSheetToViewport();
-    if (activeTab === "story") renderStoryTab();
+    if (activeTab === "sheet" && !showBrief) scaleSheetToViewport();
   });
 });
 
@@ -1438,20 +1617,86 @@ async function shareTextOrCopy(text: string, btn: HTMLElement): Promise<void> {
   await copyTextSafe(text, btn, "Share");
 }
 
+el("btn-restore-draft").addEventListener("click", () => {
+  if (!pendingDraft) return;
+  const checked = safeParse(proposalSchema, pendingDraft.state);
+  if (checked.success) {
+    clearSources();
+    state = checked.output;
+    hideDraftBanner();
+    syncInputsFromState();
+    el("decode-status").textContent = "Restored unsaved draft.";
+  } else {
+    hideDraftBanner();
+    void clearDraft(activeProfileId);
+  }
+});
+
+el("btn-dismiss-draft").addEventListener("click", () => {
+  hideDraftBanner();
+  void clearDraft(activeProfileId);
+});
+
+document.querySelectorAll<HTMLButtonElement>("[data-pitch-tpl]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activePitchTemplate = (btn.dataset.pitchTpl as WhatsAppTemplateId) || "followup";
+    document.querySelectorAll<HTMLButtonElement>("[data-pitch-tpl]").forEach((b) => {
+      const isActive = b === btn;
+      b.classList.toggle("active", isActive);
+      b.setAttribute("aria-selected", isActive ? "true" : "false");
+    });
+    renderWhatsAppPitches(true, true);
+  });
+});
+
+for (const id of ["f-meet-date-1", "f-meet-time-1", "f-meet-date-2", "f-meet-time-2", "f-meet-location", "f-meet-close-style"]) {
+  const node = el(id);
+  node?.addEventListener("input", () => renderWhatsAppPitches(true, true));
+  node?.addEventListener("change", () => renderWhatsAppPitches(true, true));
+}
+document.querySelectorAll<HTMLButtonElement>("[data-meet-loc]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const locInput = el<HTMLInputElement>("f-meet-location");
+    if (locInput) {
+      locInput.value = chip.dataset.meetLoc || "";
+      renderWhatsAppPitches(true, true);
+    }
+  });
+});
+
+el<HTMLTextAreaElement>("pitch-en-pre").addEventListener("input", () => {
+  pitchEnEdited = true;
+});
+el<HTMLTextAreaElement>("pitch-bm-pre").addEventListener("input", () => {
+  pitchBmEdited = true;
+});
+el("btn-reset-en").addEventListener("click", () => renderWhatsAppPitches(true, false));
+el("btn-reset-bm").addEventListener("click", () => renderWhatsAppPitches(false, true));
+
+const posterLightbox = el<HTMLDialogElement>("poster-lightbox-dialog");
+function openPosterLightbox(): void {
+  renderPoster(el("poster-lightbox-host"), state);
+  if (!posterLightbox.open) posterLightbox.showModal();
+}
+el("btn-expand-poster").addEventListener("click", openPosterLightbox);
+el("poster-preview").addEventListener("click", openPosterLightbox);
+el("btn-close-poster-lightbox").addEventListener("click", () => posterLightbox.close());
+el("btn-lightbox-download").addEventListener("click", () => save("png"));
+
 el("btn-copy-nb-prompt").addEventListener("click", () => {
   copyTextSafe(el<HTMLTextAreaElement>("nb-prompt-textarea").value, el("btn-copy-nb-prompt"), "Copy Prompt");
 });
 el("btn-copy-en").addEventListener("click", () => {
-  copyTextSafe(el("pitch-en-pre").textContent || "", el("btn-copy-en"), "Copy EN");
+  copyTextSafe(el<HTMLTextAreaElement>("pitch-en-pre").value || "", el("btn-copy-en"), "Copy EN");
 });
 el("btn-copy-bm").addEventListener("click", () => {
-  copyTextSafe(el("pitch-bm-pre").textContent || "", el("btn-copy-bm"), "Copy BM");
+  copyTextSafe(el<HTMLTextAreaElement>("pitch-bm-pre").value || "", el("btn-copy-bm"), "Copy BM");
 });
 el("btn-share-en").addEventListener("click", () => {
-  shareTextOrCopy(el("pitch-en-pre").textContent || "", el("btn-share-en"));
+  shareTextOrCopy(el<HTMLTextAreaElement>("pitch-en-pre").value || "", el("btn-share-en"));
 });
 el("btn-share-bm").addEventListener("click", () => {
-  shareTextOrCopy(el("pitch-bm-pre").textContent || "", el("btn-share-bm"));
+  shareTextOrCopy(el<HTMLTextAreaElement>("pitch-bm-pre").value || "", el("btn-share-bm"));
 });
 
 window.addEventListener("resize", () => renderPresentSheet());
@@ -1507,26 +1752,28 @@ function syncBrandingToActiveProfile(): void {
 }
 
 async function switchProfile(profileId: string): Promise<void> {
-  if (activeProfileId !== GUEST_PROFILE_ID) {
-    await saveActiveState(state, activeProfileId);
+  if (activeProfileId !== GUEST_PROFILE_ID && draftAutoSaveArmed) {
+    await saveDraft(state, activeProfileId);
   }
   activeProfileId = profileId;
   if (profileId !== GUEST_PROFILE_ID) {
     setActiveProfileId(profileId);
   }
   clearSources();
+  hideDraftBanner();
   const prof = getActiveProfile();
-  if (profileId === GUEST_PROFILE_ID || isSharedPcMode()) {
-    state = buildBlankState();
-    applyProfileBrandingToState(prof);
-  } else {
-    const saved = await loadActiveState(profileId);
-    const checked = safeParse(proposalSchema, saved);
-    state = checked.success ? checked.output : structuredClone(SAMPLE_STATE);
-    applyProfileBrandingToState(prof);
+  state = buildBlankState();
+  applyProfileBrandingToState(prof);
+  if (profileId !== GUEST_PROFILE_ID && !isSharedPcMode()) {
+    const draft = await loadDraft(profileId);
+    if (draft && safeParse(proposalSchema, draft.state).success) {
+      showDraftBanner(draft);
+    }
   }
   updateProfileButton();
+  draftAutoSaveArmed = false;
   syncInputsFromState();
+  draftAutoSaveArmed = true;
   el("decode-status").textContent =
     profileId === GUEST_PROFILE_ID
       ? "Started blank Guest session (nothing will be auto-saved)."
@@ -1628,9 +1875,139 @@ el("btn-guest-session").addEventListener("click", async () => {
   profilesDialog.close();
 });
 
-// Init (with IndexedDB per-profile auto-restore & Shared PC guard)
+// What's New / Patch Notes Modal
+function formatInlineMarkdown(raw: string): string {
+  return escHtml(raw)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+
+function renderChangelogMarkdown(md: string): string {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const out: string[] = [];
+  let inList = false;
+  let inSubList = false;
+
+  const closeLists = () => {
+    if (inSubList) {
+      out.push("</ul>");
+      inSubList = false;
+    }
+    if (inList) {
+      out.push("</ul>");
+      inList = false;
+    }
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      closeLists();
+      continue;
+    }
+    if (/^---+$/.test(trimmed)) {
+      closeLists();
+      out.push("<hr />");
+      continue;
+    }
+    if (trimmed.startsWith("### ")) {
+      closeLists();
+      out.push(`<h3>${formatInlineMarkdown(trimmed.slice(4))}</h3>`);
+      continue;
+    }
+    if (trimmed.startsWith("## ")) {
+      closeLists();
+      out.push(`<h2>${formatInlineMarkdown(trimmed.slice(3))}</h2>`);
+      continue;
+    }
+    if (trimmed.startsWith("# ")) {
+      closeLists();
+      out.push(`<h1>${formatInlineMarkdown(trimmed.slice(2))}</h1>`);
+      continue;
+    }
+    const subMatch = line.match(/^\s{2,}-\s+(.*)$/);
+    if (subMatch) {
+      if (!inList) {
+        out.push("<ul>");
+        inList = true;
+      }
+      if (!inSubList) {
+        out.push("<ul>");
+        inSubList = true;
+      }
+      out.push(`<li>${formatInlineMarkdown(subMatch[1])}</li>`);
+      continue;
+    }
+    if (trimmed.startsWith("- ")) {
+      if (inSubList) {
+        out.push("</ul>");
+        inSubList = false;
+      }
+      if (!inList) {
+        out.push("<ul>");
+        inList = true;
+      }
+      out.push(`<li>${formatInlineMarkdown(trimmed.slice(2))}</li>`);
+      continue;
+    }
+    closeLists();
+    out.push(`<p>${formatInlineMarkdown(trimmed)}</p>`);
+  }
+  closeLists();
+  return out.join("\n");
+}
+
+const changelogDialog = el<HTMLDialogElement>("changelog-dialog");
+function openChangelogModal(): void {
+  el("more-menu").removeAttribute("open");
+  const body = el("changelog-body");
+  if (body && !body.innerHTML.trim()) {
+    body.innerHTML = renderChangelogMarkdown(changelogRaw);
+  }
+  changelogDialog.showModal();
+}
+el("btn-open-changelog").addEventListener("click", openChangelogModal);
+el("more-version-label").addEventListener("click", openChangelogModal);
+el("btn-close-changelog").addEventListener("click", () => changelogDialog.close());
+el("btn-close-changelog-x").addEventListener("click", () => changelogDialog.close());
+
+el("btn-debug-export").addEventListener("click", () => {
+  if (!loadedParsedQuotes.length) return;
+  const appVer = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "4.2.1";
+  downloadRedactedDebugJson(loadedParsedQuotes, appVer);
+});
+
+el("btn-force-refresh").addEventListener("click", async () => {
+  el("more-menu").removeAttribute("open");
+  try {
+    if (hasMeaningfulDraftContent(state)) {
+      await saveDraft(state, activeProfileId);
+    }
+    sessionStorage.removeItem("jpos_sw_reloaded");
+    sessionStorage.removeItem("jpos_css_healed");
+    await swRegistration?.update().catch(() => {});
+  } catch {
+    // Ignore storage/SW errors before reload
+  }
+  window.location.reload();
+});
+
+el("btn-sw-update-now").addEventListener("click", async () => {
+  try {
+    if (hasMeaningfulDraftContent(state)) {
+      await saveDraft(state, activeProfileId);
+    }
+    sessionStorage.setItem("jpos_sw_reloaded", "1");
+  } catch {
+    // Ignore
+  }
+  window.location.reload();
+});
+
+// Init (clean refresh + non-intrusive IndexedDB draft recovery)
 async function boot(): Promise<void> {
-  const appVer = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "4.1.1";
+  const appVer = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "4.2.1";
   const footerVer = el("editor-version-footer");
   if (footerVer) footerVer.textContent = `JPOS Studio · v${appVer} · Offline & PDPA-Safe`;
   const moreVer = el("more-version-label");
@@ -1649,20 +2026,18 @@ async function boot(): Promise<void> {
   const activeProf = getActiveProfile();
   updateProfileButton();
 
+  // Always start clean on refresh; never auto-hydrate the previous quote into the workspace.
   if (params.get("sample") === "1") {
     state = structuredClone(SAMPLE_STATE);
     applyProfileBrandingToState(activeProf);
-  } else if (isSharedPcMode()) {
+  } else {
     state = buildBlankState();
     applyProfileBrandingToState(activeProf);
-  } else {
-    const saved = await loadActiveState(activeProfileId);
-    const checked = safeParse(proposalSchema, saved);
-    if (checked.success) {
-      state = checked.output;
-    } else {
-      state = structuredClone(SAMPLE_STATE);
-      applyProfileBrandingToState(activeProf);
+    if (!isSharedPcMode()) {
+      const existingDraft = await loadDraft(activeProfileId);
+      if (existingDraft && safeParse(proposalSchema, existingDraft.state).success) {
+        showDraftBanner(existingDraft);
+      }
     }
   }
 
@@ -1673,17 +2048,40 @@ async function boot(): Promise<void> {
   ) {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadController) {
-        el("decode-status").textContent =
-          "A newer version of JPOS Studio is ready. Reload when convenient to apply it.";
+      if (!hadController) return;
+      const cssApplied = Boolean(getComputedStyle(document.documentElement).getPropertyValue("--teal").trim());
+      const alreadyReloaded = (() => {
+        try {
+          return sessionStorage.getItem("jpos_sw_reloaded") === "1";
+        } catch {
+          return false;
+        }
+      })();
+      if ((!hasUnsavedEdits || !cssApplied) && !alreadyReloaded) {
+        try {
+          sessionStorage.setItem("jpos_sw_reloaded", "1");
+        } catch {
+          // Ignore
+        }
+        window.location.reload();
+        return;
       }
+      el("sw-update-banner")?.classList.remove("hidden");
+      el("decode-status").textContent =
+        "A newer version of JPOS Studio is ready. Tap 'Tap to Update' above to apply it.";
     });
     navigator.serviceWorker
-      .register("./sw.js")
+      .register("./sw.js", { updateViaCache: "none" })
       .then((reg) => {
+        swRegistration = reg;
         if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
       })
       .catch(() => {});
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        void swRegistration?.update().catch(() => {});
+      }
+    });
   }
 
   const qOrient = params.get("orient");
@@ -1701,7 +2099,9 @@ async function boot(): Promise<void> {
   initSplitter(() => {
     if (activeTab === "sheet") scaleSheetToViewport();
   });
+  draftAutoSaveArmed = false;
   syncInputsFromState();
+  draftAutoSaveArmed = true;
   initQuickEdit(
     () => state,
     () => syncInputsFromState(),
@@ -1711,198 +2111,10 @@ async function boot(): Promise<void> {
   });
 
   const qTab = params.get("tab");
-  if (qTab && ["sheet", "story", "poster", "pitch"].includes(qTab)) {
+  if (qTab && ["sheet", "poster", "pitch"].includes(qTab)) {
     const tBtn = document.querySelector<HTMLButtonElement>(`.tab-btn[data-tab="${qTab}"]`);
     if (tBtn) tBtn.click();
   }
 }
-
-function renderStoryTab(): void {
-  const host = el("tab-story");
-  if (!host) return;
-  renderStoryWorkspace(
-    host,
-    state,
-    activeStoryActIdx,
-    (idx) => {
-      activeStoryActIdx = Math.max(0, Math.min(4, idx));
-    },
-    {
-      onStoryChange: () => {
-        scheduleAutoSave();
-        renderStoryTab();
-        renderStoryPresentView();
-      },
-      onOpenStoryPresent: () => openStoryPresentMode(),
-      onRevealMatrix: () => {
-        const sheetBtn = document.querySelector<HTMLButtonElement>('.tab-btn[data-tab="sheet"]');
-        if (sheetBtn) sheetBtn.click();
-      },
-      onExportStoryPdf: () => exportStoryPdf(state),
-      onExportStoryPng: () => {
-        exportStoryWhatsAppCard(state).catch((err) => {
-          el("decode-status").textContent = `Story PNG export failed: ${String(err)}`;
-        });
-      },
-    },
-  );
-}
-
-function renderStoryPresentView(): void {
-  const overlay = el("story-present-overlay");
-  if (!overlay || overlay.classList.contains("hidden")) return;
-  const deck = buildStoryDeck(state);
-  const clamped = Math.max(0, Math.min(4, activeStoryActIdx));
-  const act = deck.acts[clamped];
-  const isBm = deck.lang === "bm";
-
-  el("story-present-meta").textContent = `${deck.clientName} · ${deck.archetypeLabel} (${clamped + 1}/5)`;
-  const host = el("story-present-host");
-  host.innerHTML = buildStoryActHtml(deck, act, deck.pathView);
-
-  host.querySelectorAll<HTMLButtonElement>("[data-story-path]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.story = { ...(state.story || {}), path_view: btn.dataset.storyPath as "both" | "without" | "with" };
-      scheduleAutoSave();
-      renderStoryPresentView();
-      renderStoryTab();
-    });
-  });
-
-  host.querySelectorAll<HTMLButtonElement>("[data-story-action]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const action = btn.dataset.storyAction;
-      if (action === "reveal-matrix") {
-        closeStoryPresentMode();
-        openPresentMode();
-      } else if (action === "export-story-pdf") {
-        closeStoryPresentMode();
-        exportStoryPdf(state);
-      } else if (action === "export-story-png") {
-        exportStoryWhatsAppCard(state).catch(() => {});
-      }
-    });
-  });
-
-  const dots = el("story-present-dots");
-  dots.innerHTML = deck.acts
-    .map(
-      (a, i) =>
-        `<button type="button" class="story-dot ${i === clamped ? "active" : ""}" data-sp-goto="${i}">${isBm ? `B${a.actNumber}` : `Act ${a.actNumber}`}</button>`,
-    )
-    .join("");
-  dots.querySelectorAll<HTMLButtonElement>("[data-sp-goto]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeStoryActIdx = Number(btn.dataset.spGoto) || 0;
-      renderStoryPresentView();
-      renderStoryTab();
-    });
-  });
-
-  const prevBtn = el<HTMLButtonElement>("btn-story-present-prev");
-  const nextBtn = el<HTMLButtonElement>("btn-story-present-next");
-  prevBtn.disabled = clamped === 0;
-  nextBtn.disabled = clamped === 4;
-  prevBtn.textContent = isBm ? "← Sebelum" : "← Back";
-  nextBtn.textContent = isBm ? "Seterusnya →" : "Next →";
-}
-
-function openStoryPresentMode(): void {
-  el("more-menu").removeAttribute("open");
-  el("story-present-overlay").classList.remove("hidden");
-  renderStoryPresentView();
-  if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch(() => {});
-  }
-}
-
-function closeStoryPresentMode(): void {
-  el("story-present-overlay").classList.add("hidden");
-  if (document.fullscreenElement && document.exitFullscreen) {
-    document.exitFullscreen().catch(() => {});
-  }
-}
-
-el("btn-story-present-exit").addEventListener("click", closeStoryPresentMode);
-el("btn-story-present-prev").addEventListener("click", () => {
-  if (activeStoryActIdx > 0) {
-    activeStoryActIdx -= 1;
-    renderStoryPresentView();
-    renderStoryTab();
-  }
-});
-el("btn-story-present-next").addEventListener("click", () => {
-  if (activeStoryActIdx < 4) {
-    activeStoryActIdx += 1;
-    renderStoryPresentView();
-    renderStoryTab();
-  }
-});
-el("btn-story-present-lang").addEventListener("click", () => {
-  state.doc_lang = state.doc_lang === "bm" ? "en" : "bm";
-  syncInputsFromState();
-});
-
-document.addEventListener("keydown", (e) => {
-  const overlay = el("story-present-overlay");
-  if (!overlay || overlay.classList.contains("hidden")) return;
-  if (e.key === "Escape") closeStoryPresentMode();
-  else if (e.key === "ArrowRight" && activeStoryActIdx < 4) {
-    activeStoryActIdx += 1;
-    renderStoryPresentView();
-    renderStoryTab();
-  } else if (e.key === "ArrowLeft" && activeStoryActIdx > 0) {
-    activeStoryActIdx -= 1;
-    renderStoryPresentView();
-    renderStoryTab();
-  }
-});
-
-let storyTouchStartX = 0;
-el("story-present-stage").addEventListener(
-  "touchstart",
-  (e) => {
-    storyTouchStartX = e.changedTouches[0]?.clientX ?? 0;
-  },
-  { passive: true },
-);
-el("story-present-stage").addEventListener(
-  "touchend",
-  (e) => {
-    const dx = (e.changedTouches[0]?.clientX ?? 0) - storyTouchStartX;
-    if (Math.abs(dx) < 50) return;
-    if (dx < 0 && activeStoryActIdx < 4) {
-      activeStoryActIdx += 1;
-      renderStoryPresentView();
-      renderStoryTab();
-    } else if (dx > 0 && activeStoryActIdx > 0) {
-      activeStoryActIdx -= 1;
-      renderStoryPresentView();
-      renderStoryTab();
-    }
-  },
-  { passive: true },
-);
-
-el("btn-present-story-shortcut")?.addEventListener("click", () => {
-  openPresentMode();
-  setPresentViewMode("storyboard");
-});
-el("btn-present-matrix")?.addEventListener("click", () => {
-  setPresentViewMode("matrix");
-  renderPresentSheet();
-});
-el("btn-present-brief")?.addEventListener("click", () => {
-  setPresentViewMode("brief");
-});
-el("btn-present-storyboard")?.addEventListener("click", () => {
-  setPresentViewMode("storyboard");
-});
-el("btn-present-diff")?.addEventListener("click", () => openDiffModal());
-el("btn-present-spouse")?.addEventListener("click", () => openSpouseModal());
-el("btn-clear-bridge")?.addEventListener("click", () => {
-  bridgeHighlightRows = [];
-  applyBridgeRowHighlights();
-});
 
 boot();

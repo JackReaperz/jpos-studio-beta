@@ -1,72 +1,188 @@
-# Changelog - JPOS Studio Beta
+# JPOS Studio Beta - Patch Notes
 
-All notable changes to the **JPOS Beta Prototype** (`jpos-studio-beta`) are tracked here so we always know what is in testing versus what is live for office agents (`jpos-studio`).
+## Patch v4.3.0-beta.1 (2026-12-27) - "Upstream v4.2.1 Sync + Unified Clarity & Visual Diff"
 
-Format follows [Keep a Changelog](https://keepachangelog.com/) with Semantic Versioning (`major.minor.patch-beta.N`).
-
----
-
-## [4.2.0-beta.4] - 2026-12-27
-
-### Added
-- **Familiar-to-New Present Mode Bar:** Present Mode stays on the familiar **Matrix** by default, with 1-tap switches to **Life Brief**, **Storyboard**, **What's Different**, and **Spouse Sheet**.
-- **Plain-English Life Brief (`src/decision-brief.ts`, `src/decision-brief-ui.ts`):** Translates the exact parsed MPOS numbers into 3 real-life scenarios (*If Hospitalized*, *If Diagnosed Critical Illness*, *If Gone Too Soon / TPD*) plus a dynamic **3-Step Priority Flowchart** covering all Takaful & Life concepts (Medical, Income/CI, Family Hibah, Legacy/Debt, Long-Term Savings).
-- **"What's Different" Upgrade & Gap Window:** Instant comparison overlay between any 2 options showing exact monthly/daily price difference, plain-English **What You Gain**, honest **What You Give Up**, and count of identical rows hidden.
-- **1-Page Spouse Decision Sheet (WhatsApp PNG + 1-Page PDF):** Auto-generated 5-block leave-behind sheet with a built-in **6-Objection Malaysian Bank** (auto-picks top 3 based on plan, 1-tap swap, strictly Takaful vs Conventional compliant, zero manual typing).
-- **Direct Sun / Moon Theme Toggle Button:** Promoted Dark/Light mode switching out of the `...` menu into a dedicated Sun/Moon icon button in the visible top bar.
-
-### Fixed
-- **Storyboard -> Matrix Highlight Contrast & Color Collision:** Replaced the washed-out warm amber row fill on `.is-story-bridge-row` (which made white text on label cells unreadable and clashed with the amber Recommended column) with a distinct **Icon Legacy Teal (`#00A9B5`)** Storyboard highlight and crisp dark-teal label cells (`#073640` with `#00D2DF` accent bar).
-- **Storyboard Bridge Banner Placement:** Moved `.present-bridge-banner` neatly above the bottom Present HUD so it no longer overlaps the Icon Legacy letterhead logo.
-
----
-
-## [4.2.0-beta.3] - 2026-12-26
+### New & Improved
+- **Full Upstream Sync (`jpos-studio` v4.2.1, `3127d4a`):** Brought all 6 office releases (`v4.1.2` through `v4.2.1`) into `jpos-studio-beta`: universal MPOS parser, `product-catalog.json`, PDF parsing progress bar, Force Refresh / iPad PWA stale-CSS self-heal, full EN/BM editor sync, Word export fixes, 2-date WhatsApp close builder, and safe-area padding.
+- **Unified Live Preview + Present Mode Clarity Controller (`src/clarity-controller.ts`):** Tap-to-Spotlight Floating Card, `Diffs Only` row dimming, **Life Brief**, and **1-Page Spouse Decision Sheet** share one controller and behave identically in both Live Preview and Present Mode (Quick Edit stays 100% protected).
+- **Low-Text Floating Spotlight Card:** Tapping any column shows `Est. RMX.XX/day`, a 1-tap `vs [Option]` baseline switcher, and up to 4 short numeric delta chips with strict **Cost vs Benefit** row classification (`Total Contribution` / `Balancer` are never mislabeled as benefit gains or "smaller cushion").
+- **`Diffs Only` Matrix Toggle:** Dims identical rows to 28% opacity in both Live Preview and Present Mode so changing figures pop immediately.
+- **Visible Sun / Moon Theme Toggle:** Direct icon button in the top bar.
 
 ### Changed
-- **Marketing Psychology Redesign (Human Story > Chart Generator):** Replaced the cold data/chart frames with a warm, illustrated, self-persuasion flow:
-  - **Step 0 (1-Tap Human Priority Picker - IKEA Effect & Commitment):** The client taps what worries them most (*My Family's Bills*, *My Hospital Savings*, or *My Monthly Income*) with a subtle `MATCHES PLAN` indicator tied to their parsed MPOS PDF.
-  - **Frame 1 (The Quiet Moment - Availability Heuristic & Loss Aversion):** Warm hand-drawn Malaysian sketchbook scene of that exact life moment (no product jargon).
-  - **Frame 2 (Two Different Tomorrows - Contrast Effect):** Clean side-by-side visual contrast of unprotected reality vs. their real quoted shield (`RM Sum Covered` / `RM Medical Limit` / `CI Cushion`).
-  - **Frame 3 (The Quiet Reframe - Anchoring & Mental Accounting):** Anchors on the big shield first, then reframes the plan into a relatable daily amount (`RM X/day` - e.g. roughly one weekday lunch).
-  - **Frame 4 (The Curiosity Bridge - Zeigarnik Open Loop):** Invites the client to inspect how `RM X/day` covers everything on paper, opening the live JPOS Matrix with the exact story rows glowing in warm amber.
-
----
-
-## [4.2.0-beta.2] - 2026-12-26
-
-### Added
-- **1-Tap Storyboard Shortcut:** Added a dedicated `Storyboard` button right next to `Present` in the top bar for instant 1-tap entry into the 5-scene visual presentation.
-- **Directional Scene Transitions:** Forward navigation glides left-to-right; Back navigation glides right-to-left.
-- **Reduced-Motion & iPad Touch Ergonomics:** Added full `@media (prefers-reduced-motion: reduce)` handling (pauses pulsing loops while keeping the static amber Scene 5 matrix row highlight) plus `touch-action: manipulation` and tactile `:active` press feedback on all Storyboard tap targets.
-
-### Changed
-- **Sleek Storyboard-Only Beta UI:** Removed the older text-heavy `Story Mode (5-Act)` tab so testers see one clean, visual-first experience inside Present Mode.
-- **GPU-Composited Auto-Play Bar:** Upgraded Auto-Play progress fill from layout `width` animation to GPU `transform: scaleX()` for smooth 60fps playback on iPad 9th Gen.
-- **Snappier Scene 3 Layer Unfold:** Removed double container animation on Scene 3 and tightened layer stagger to `50ms` (`< 250ms` total).
+- **BLUF + SBAR Life Brief:** Shows ONLY the top 3 actual strengths of the quoted plan (zero "Not Included" filler cards) plus a compact 1-row 3-step Priority Check adapting across all Takaful and Life concepts.
+- **Airy 4-Block 1-Page Spouse Decision Sheet (WhatsApp PNG + 1-Page PDF):** Compressed to 4 clean blocks: (1) BLUF Header + `RM/day`, (2) Top 3 Actual Plan Strengths, (3) 2 tailored spouse Q&As (1-tap swap from 6-objection bank), and (4) 1 clear Next Step + honest compliance footer.
 
 ### Fixed
-- **iPad Scene 4 Scrubber Drag Bug:** Fixed an issue where dragging the age timeline slider re-rendered the DOM mid-drag and broke continuous touch scrubbing on iPad Safari. Age checkpoint taps and slider scrubbing now update SVG nodes and readout chips in place without redrawing the curve.
+- **Waiver vs Critical Illness Extraction Bug:** `Waiver of Contribution (CI / TPD) = Included` is never misread as a CI lump-sum payout. `i-Great Mega Plus` now surfaces Hibah Death/TPD, Accidental Death up to 300%, and Year 20 Cash Value + Waiver.
+- **Present Mode HUD & Bottom Cut-Off:** Locked `.present-hud` to a single non-wrapping row and added proper bottom clearance in `#present-stage`, `#present-brief-host`, and `fitScale` so nothing overlaps the footer, 6-pillar strip, or action buttons.
+- **Storyboard Teal Bridge Highlight:** Distinct Icon Legacy Teal (`#00A9B5`) row highlight with crisp dark-teal `#073640` white-text label cells and top-right bridge banner (never covering the logo).
 
 ---
 
-## [4.2.0-beta.1] - 2026-12-26
+## Patch v4.2.1 (2026-12-24) - "iPad Home Screen PWA Hotfix"
 
-### Added
-- **Personal Storyboard Mode (Inside iPad Present Mode):** Zero-input, 5-scene visual presentation powered directly by parsed Great Eastern MPOS PDF figures (offline-first, PDPA-safe):
-  1. **Scene 1 - Starting Point:** Client name, age, and plan title with a subtle halo.
-  2. **Scene 2 - Visual Scale:** Daily coin (`RM/day`) expanding into the headline Protection Shield (`×` scale ratio) plus subtle ghost comparison bars for multi-option quotes.
-  3. **Scene 3 - Unfolding Protection Layers:** Stacked Base Cover, Medical Shield, and parsed riders.
-  4. **Scene 4 - Interactive Age Timeline Curve:** Auto-adapts across 3 modes:
-     - Total Paid vs Illustrated Cash Value *(Non-Guaranteed)* when cash values exist,
-     - 12% Malaysian Medical Inflation vs Annual Medical Limit for medical-only plans,
-     - Clean Protection Horizon for pure term plans.
-  5. **Scene 5 - Curiosity Bridge:** Transitions straight into the live JPOS Matrix with the hero column spotlighted and a warm amber highlight pulsing on the exact rows shown in the story.
-- **Playback Controls:** Tap-to-advance / swipe by default + 1-tap Auto-Play / Pause + live EN / BM toggle + 1-tap Option Switcher pills.
-- **Safe Beta Sandbox Repo:** Separated `jpos-studio-beta` (`JPOS BETA` header badge) from live office `jpos-studio`.
+### New & Improved
+- **1-Tap "Force Refresh / Check Update"**: Added a dedicated refresh option inside the `...` menu so iPad Home Screen PWA users (without a browser refresh bar) can check for updates anytime while preserving their autosaved draft.
+- **Auto-Update on iPad Resume**: Waking the Home Screen app from the background now quietly checks for new releases and reloads cleanly when idle (or shows a `Tap to Update` banner if you have active edits).
+
+### Bug Fixes
+- **Fixed Unstyled HTML / Broken CSS on iPad Home Screen PWAs**: Navigations now fetch fresh `index.html` over the network first (with offline cache fallback), and a loop-guarded stylesheet recovery script self-heals any stale cache automatically.
+  - *Dev Note*: Serving `index.html` Cache-First while deleting older hashed asset caches on Service Worker activation caused standalone iPad PWAs to request deleted `.css` and `.js` hashes.
+- **Fixed iPad Status Bar Overlapping Top `JPOS` Logo**: Added `env(safe-area-inset-top)` padding to `.topbar-wrap` so the floating header sits cleanly below the clock and status bar in standalone mode.
 
 ---
 
-## [4.1.1] - Office Live Baseline (`JackReaperz/jpos-studio`)
+## Patch v4.2.0 (2026-12-24) - "Universal MPOS Parser, Product Catalog & Trap Detection"
 
-- Offline Great Eastern MPOS PDF Decoder (`pdf-oxide-wasm`), 1-to-5 Option Comparison Matrix, 1-Page A4 PDF & Word (`.docx`) export, iPad Present Mode with Tap-to-Spotlight & RM/day estimate, Offline Quotes Library, Shared PC Mode, and EN/BM + Takaful/Conventional compliance support.
+### New & Improved
+- **Universal MPOS Parser with Zero-Drop Rider Pass-Through**: New or unlisted riders are never silently dropped. Any unrecognized rider code flows straight into the comparison matrix with its raw name, term, sum covered, and contribution, flagged with a subtle `Unmapped` pill in Step 4 so you can review or rename it on the spot (never shown on exported PDF, Word, or PNG).
+- **Declarative Product Catalog (`product-catalog.json`) + Fuzzy Rider Matching**: Powered by Valibot schema validation and local `Fuse.js` fuzzy matching to recognize messy rider code variants (like `J89 T LCI`, `T-LCI`, or `Early Lifetime CI`) offline across Great Eastern Takaful and Conventional plans.
+- **Automatic Keyword & Trap Detection**: Single-pass scanner inspects every page of your uploaded MPOS PDFs for **Accelerated CI**, **Early CI Cap**, **Juvenile Lien**, **Deductible / Co-Takaful**, and **Promo / Campaign** clauses, auto-populating bilingual Step 5 warning notes, an `"Auto-Detected from PDF"` chip summary, and feeding detected promo/product signals into the Poster and Nano Banana brief.
+- **PDPA-Safe `?debug=1` Layout Inspector**: Appending `?debug=1` to the URL unlocks a local `Debug: Export Redacted Layout JSON` button in Step 1 that exports table header coordinates, rider match confidence scores, and triggered rule IDs with strict PII scrubbing (client names, NRIC, DOB, phones, emails, policy numbers, and addresses stripped).
+
+### Technical / Dev Notes
+- Built a 3-layer offline parsing architecture: Layer 1 dynamic Benefit Table extraction + zero-drop pass-through, Layer 2 Valibot-validated `product-catalog.json` with `Fuse.js`, and Layer 3 zero-dependency Aho-Corasick single-pass keyword automaton.
+
+### Coming Next
+- **v5.0 Free/Plus Modes & Dedicated Wealth Storyboard**: Purpose-built cashflow storyboard layout for `i-Great Majestik` and savings plans, plus streamlined advisor tiers.
+
+---
+
+## Patch v4.1.5 (2026-12-24) - "Word Match, Larger Poster & 2-Date WhatsApp Close"
+
+### New & Improved
+- **Enlarged Offline WhatsApp PNG Preview + Lightbox**: Stacked the WhatsApp PNG tab vertically so the poster renders large and crisp at ~700px-960px wide, with an `Expand Preview` / click-to-zoom lightbox right above the Nano Banana brief.
+- **Editable WhatsApp Pitches + 2-Date Appointment Close Builder**: Replaced the old EN/BM slot text inputs with a compact 2-option date/time/location builder (`DD/MM/YYYY`, quick-fill chips for `Zoom`, `Google Meet`, `Coffee`, `Office`, and 3 localized EN/BM closing styles). Both EN and BM pitch boxes are now directly editable textareas with `Reset` buttons.
+- **Stacked Step 5 Custom Notes Cards**: Custom notes (`Early CI Cap`, `Accelerated CI Note`, and `+ Add Note`) now stack cleanly into a full-width title bar on top and a 3-row resizable textarea below so long notes never clip.
+- **Full EN / BM Sync in Step 4 Editor & Suffixes**: Toggling `EN | BM` now translates Step 4 section headers, benefit labels, option column names (`PILIHAN A`, `PILIHAN B`), and `/mo` -> `/bln`, `/yr` -> `/thn` suffixes (including `Balancer` rows) across the editor, preview, PDF, Word, Poster, and WhatsApp pitches.
+
+### Bug Fixes
+- **Matched Word (`.docx`) Letterhead, Header Prices & Included Cells to Live Preview**: Preserved exact PNG logo aspect ratios, cleaned up option header `/mo` and `/bln` spacing, and rendered `✓ Included` / `✓ Termasuk` on a clean cell background instead of flooding the whole cell green.
+  - *Dev Note*: Hardcoded logo dimensions stretched the PNG aspect ratio, tight paragraph spacing cramped `/mo` runs, and green cell shading on `Included` diverged from the clean badge style in the live preview.
+- **Translated BM Option Tier Names in WhatsApp Pitches**: `Core`, `Balanced`, `Enhanced`, and `Max Shield` now translate cleanly to `Teras`, `Seimbang`, `Dipertingkat`, and `Perlindungan Maksimum` in BM WhatsApp messages.
+
+### Coming Next
+- **v4.2 Universal Parser & Keyword Detection**: Automatic detection for new and unlisted Great Eastern plans, plus smart warning strips (such as Accelerated CI and Juvenile Lien).
+
+---
+
+## Patch v4.1.4 (2026-12-24) - "Word Grid Lock, Draft Recovery & Storytelling"
+
+### New & Improved
+- **Clean Refresh with Non-Intrusive Draft Recovery**: Refreshing the page now opens a clean workspace instead of auto-loading your previous client table, while silently saving drafts in IndexedDB and offering a dismissible `Restore Draft` / `Dismiss` banner at the top of Step 1.
+- **Hero Story Card WhatsApp PNG Poster**: Redesigned the offline PNG poster into a clean editorial story card with a Plan + Life-Application headline, optional promo ribbon, 3 Life-Impact Highlight Cards, and a horizontal price-chip strip that handles 1 to 5 options cleanly in both Portrait and Landscape.
+- **Dynamic Life-Application Nano Banana Brief**: The 1-click image prompt now detects Plan Archetype (Medical Shield, Wealth & Legacy, Income & CI, Child Milestone, or Universal Life), active Concept Frame, and promo keywords to write an editorial visual brief instead of duplicating the comparison table.
+- **5 WhatsApp Pitch Templates (EN & BM)**: Switch between **Warm Follow-Up**, **Cold Blast**, **Hot Closer**, **Warm Reconnect**, and **Mini-Table** right inside the WhatsApp Pitches tab, all populated with live RM figures, detected promos, and your advisor contact.
+
+### Bug Fixes
+- **Fixed Word (`.docx`) Table Columns Collapsing to 1-Character Slivers**: All exported Word tables now lock balanced widths across 1 to 5 options in both Portrait and Landscape A4.
+  - *Dev Note*: `docx/html` omitted `<w:tblLayout w:type="fixed"/>` and balanced `<w:tblGrid>` / `<w:tcW>` widths, causing Microsoft Word to auto-shrink Option A and Option C; Word exports now build native OOXML fixed-layout tables directly.
+
+### Coming Next
+- **v4.2 Universal Parser & Keyword Detection**: Automatic detection for new and unlisted Great Eastern plans, plus smart warning strips (such as Accelerated CI and Juvenile Lien).
+
+---
+
+## Patch v4.1.3 (2026-12-24) - "Word Polish, Patch Notes & Faster Workflow"
+
+### New & Improved
+- **In-App "What's New" Patch Notes**: Open full Steam-style patch notes anytime from the `...` More menu or by clicking the `JPOS Studio · v4.1.3` version label.
+- **Live PDF Parsing Progress Bar**: Step 1 now shows a sleek progress bar while the local PDF engine loads, decodes each file (`Decoding PDF X of Y`), and builds your comparison matrix.
+- **Tidier Stacked Step 4 Matrix Cards**: Benefit rows now stack into two clean lines (drag handle, section pill, and delete button on top; full-width bold Benefit Name below) so long labels like `Term of Contribution` never get clipped on desktop or iPad Split View.
+- **Single Taller Best Advice Box with EN/BM Switch & Clear**: Step 5 now uses one taller, resizable textarea with a compact `EN | BM` pill toggle and a one-tap `Clear` button instead of two stacked boxes.
+- **1-Tap Early CI Cap & Accelerated CI Notes**: Added `+ Early CI Cap` and `+ Accelerated CI Note` quick-insert buttons in Step 5 with duplicate protection and full Bahasa Malaysia translation for both labels and standard wording.
+
+### Bug Fixes
+- **Fixed Unreadable Dark Text & Stacked Layout in Word (`.docx`) Exports**: Feature column labels now stay crisp white on dark teal/theme cells, and the top branding strip, client metadata bar, full-width shaded plan banner, and 6-pillar footer all render side by side instead of stacking vertically.
+  - *Dev Note*: `docx/html` ignores CSS Flexbox and Grid and did not inherit the feature-column text color, so Word exports now use borderless HTML table layouts and explicit `color` rules on `.feat-col` and `.sheet-plan-banner`.
+
+---
+
+## Patch v4.1.2 (2026-12-24) - "Themes, Kids & Full BM"
+
+### New & Improved
+- **Advisor Name on Exports**: Your name now shows up right next to your phone number on the A4 PDF, PNG Poster, and Word (.docx) sheet.
+- **Optional "Prepared by:" Toggle**: Prefer just `Jayhan Aidi · 011-16941993` instead of `Prepared by: Jayhan Aidi · 011-16941993`? Toggle it on or off in Step 2 (switches to `Disediakan oleh:` in BM).
+- **Full Bahasa Malaysia (BM) Translation**: Flipping to BM now translates benefit row labels, gender, occupation class, payment mode, option headers, cash value rows, standard note labels, and active Concept Frame advice (with optional custom BM advice).
+- **Smart Cash Value Year Feedback**: Typing custom years now tells you right away if a year is invalid or does not exist in the uploaded PDF (and shows which years are available).
+
+### Bug Fixes
+- **Fixed Template Color Themes snapping back**: You can now freely switch color palettes on both single-plan and multi-plan comparisons without the app overriding your choice (including on iPadOS/Safari and the WhatsApp PNG poster).
+  - *Dev Note*: `visiblePlan()` was hardcoding the theme back to `"multi"` on every redraw and `<select>` bindings only listened to `"input"` instead of `"change"`.
+- **Fixed Child Medical Plans assuming Age 80 instead of Age 25**: Juvenile MPOS PDFs (like 19-year child plans) now read the child's actual coverage term, store per-rider terms, and note shorter medical rider maturity ages in the matrix.
+  - *Dev Note*: Multi-line Basic Plan labels and merged `"Coverage Term"` headers caused `parseBenefitTable()` to miss `19` and fall back to the full certificate term, and Page 2 could grab the parent's details instead of the Person Covered block.
+- **Fixed Cash Value Year Presets wiping edits or dropping rows**: Applying custom years now keeps your manual edits, deduplicates and sorts numbers, replaces old/BM/Majestik cash value rows cleanly, and keeps missing year rows visible as `"-"`.
+
+---
+
+## Patch v4.1.1 (2026-12-23) - "Stability & Offline Polish"
+
+### New & Improved
+- **Safer Quote Saving**: Saving a quote with an existing title now auto-names it `(2)` instead of silently overwriting your older client quote.
+- **Storage & Guest Mode Notices**: Added clear inline warnings if browser storage is full or if you try to save while in Guest Mode.
+- **Bilingual A4 Overflow Dialog**: Replaced the harsh browser popup with a clean in-app EN/BM modal when a table is too tall for one A4 page.
+- **Faster Offline Updates**: New app updates now activate cleanly in the background and show a reload notice.
+
+### Bug Fixes
+- **Fixed Locked PDF Batch Skip**: Clicking **Skip** on a locked PDF no longer traps you when unlocked PDFs were uploaded in the same batch. Non-password file errors now show a proper `"Failed to open"` badge instead of `"Wrong password"`.
+- **Fixed Stuck PDF Engine After Offline Hiccup**: If the PDF engine fails to load once, retrying now works without refreshing the whole tab.
+  - *Dev Note*: The failed WASM loader was being cached in memory, and passwords were stored in a shared variable instead of passed per file.
+- **Lighter App Download**: Removed ~168 KB of unused duplicate logo files and locked all 12 package versions so future builds stay predictable.
+
+---
+
+## Patch v4.1.0 (2026-12-22) - "Profiles, Quick Edit & Precision Parsing"
+
+### New & Improved
+- **Agent Profiles & Shared PC Mode**: Switch between multiple advisors (each with their own Name, Phone, Address, Logos, and Quotes Library) or launch a clean Guest session on shared agency computers.
+- **Batch Password Unlock**: Drop multiple password-protected MPOS PDFs at once and unlock them together in one dialog without storing passwords on disk.
+- **Quick Edit & Resizable Split Pane**: Tap cells directly on the live preview to edit them in place, and drag the center divider to resize the editor and preview panes on desktop or iPad.
+- **Interactive Help & Quick Tour**: Added a 4-tab onboarding guide with a one-click sample quote loader for new advisors.
+- **A4 Print Overflow Protection**: Dense 4-plan and 5-plan comparisons automatically compact spacing first and warn you before exporting an incomplete PDF page.
+
+### Bug Fixes
+- **Fixed Split MPOS Contributions & Wrapped Majestik Totals**: Contribution rows split across lines or columns now parse as complete amounts and cross-check against printed totals.
+  - *Dev Note*: Ambiguous Benefit Table cells and wrapped Majestik Basic Plan totals previously let partial figures slip through without validation.
+- **Fixed Deductible Parser & Consistent Manual Edits**: Deductible strings now extract cleanly from MPOS riders, editing amounts keeps matrix rows in sync, and recommendations stay explicit instead of auto-guessing.
+
+---
+
+## Patch v4.0.1 (2026-12-21) - "Presenter Spotlight & Offline Exports"
+
+### New & Improved
+- **Offline WhatsApp PNG Poster & Word (.docx) Export**: Generate shareable 4:5 / 16:9 PNG posters and editable Word documents directly in the browser with zero cloud uploads.
+- **Presenter Spotlight & Daily Cost Pill**: Tap any option column in Present Mode to highlight it in place and show its `RM/day` estimate to clients.
+- **Printed Majestik Account Reading & Live Headings**: Reads actual printed Majestik surrender accounts and refreshes comparison headings live as columns change.
+
+### Bug Fixes
+- **Aligned Preview & Print Gridlines**: Softened matrix gridlines and matched screen preview spacing to A4 print output.
+- **Validated MPOS Imports**: Added schema validation on imported quotes so malformed PDF data never corrupts the active proposal.
+
+---
+
+## Patch v4.0.0 (2026-12-21) - "TypeScript + PDF Oxide WASM & iPad Present Mode"
+
+### New & Improved
+- **Next-Gen Offline Engine**: Migrated the studio to TypeScript, Vite, and local PDF Oxide WASM for fast, private MPOS PDF decoding with zero hidden fallbacks.
+- **iPad Present Mode & Pinch-to-Zoom**: Fullscreen client presentation overlay with Panzoom, live EN/BM and Portrait/Landscape toggles, and a slim top toolbar.
+- **Multi-Plan Comparison & Luxury Themes**: Compare up to 5 different plans side by side with per-column colors, Evo Signature vs Evolusi auto-detection, Hide Column, and Append PDF (`+ Add Col`).
+- **Drag-and-Drop Reordering & Offline Quotes Library**: Reorder option columns and matrix rows via SortableJS and store client quotes offline in IndexedDB.
+
+### Bug Fixes
+- **Fixed Signature R&B/Deductible & Plan Name Leak**: Restored `MESI250` Room & Board and Deductible parsing, stopped plan names from leaking across columns, and split Accidental Death rows cleanly.
+
+---
+
+## Patch v3.0.0 (2026-12-21) - "Takaful Parser & Visual Overhaul"
+
+### New & Improved
+- **7 Plan Themes & B&W Printability**: Added dedicated color palettes for Great Eastern Takaful plans with crisp contrast even on monochrome office printers.
+- **6-Pillar Advisory Footer & Viewport-Locked Split**: Added the Icon Legacy 6-pillar advisory strip and locked the desktop workspace into independent scrollable editor and preview panes.
+
+---
+
+## Patch v1.0.0 (2026-12-18) - "Initial Launch"
+
+### New & Improved
+- **JPOS Quotation Studio PWA**: Launched the offline-first Great Eastern MPOS PDF decoder and side-by-side client proposal generator with zero API cost and PDPA-safe local processing.

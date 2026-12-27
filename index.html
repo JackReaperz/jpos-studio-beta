@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="JPOS" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/icon-512.png" />
-  <title>JPOS BETA | Story Mode Prototype</title>
+  <title>JPOS BETA | Story &amp; Clarity Prototype</title>
 </head>
 <body>
   <div id="app-shell">
@@ -18,7 +18,7 @@
         <div class="brand-wrap">
           <div class="brand-badge">JPOS BETA</div>
           <div>
-            <div class="brand-title">JPOS BETA | Story Mode Prototype</div>
+            <div class="brand-title">JPOS BETA | Story &amp; Clarity Prototype</div>
             <div class="brand-sub">Offline MPOS PDF Decoder | Multi-Plan Matrix | iPad Present Mode</div>
           </div>
         </div>
@@ -33,12 +33,12 @@
             <button type="button" class="seg-btn" id="btn-lang-bm" data-lang-opt="bm">BM</button>
           </div>
           <button type="button" id="btn-theme-toggle" class="btn btn-icon-theme" title="Switch Dark / Light Theme" aria-label="Switch Dark / Light Theme">
-            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41 1.41M19.07 4.93l1.41 1.41"/></svg>
             <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
           </button>
           <button type="button" id="btn-open-profiles" class="btn btn-profile" title="Switch Agent Profile or Shared PC Mode">Profile</button>
           <button type="button" id="btn-open-quotes" class="btn">Quotes</button>
-          <button type="button" id="btn-present-story-shortcut" class="btn btn-present" title="Launch 5-Scene Personal Storyboard">Storyboard</button>
+          <button type="button" id="btn-present-story-shortcut" class="btn btn-present" title="Launch Personal Storyboard">Storyboard</button>
           <button type="button" id="btn-present" class="btn btn-present">Present</button>
           <button type="button" id="btn-export-docx" class="btn btn-amber">Word</button>
           <button type="button" id="btn-export-pdf" class="btn btn-primary">PDF</button>
@@ -61,15 +61,22 @@
               </div>
               <div class="more-divider"></div>
               <button type="button" id="btn-open-help" class="more-item">? Help &amp; Quick Tour</button>
+              <button type="button" id="btn-open-changelog" class="more-item">What's New (Patch Notes)</button>
+              <button type="button" id="btn-force-refresh" class="more-item">Force Refresh / Check Update</button>
               <button type="button" id="btn-share-docx" class="more-item">Share Word (.docx) via iPad / OS</button>
               <button type="button" id="btn-load-sample" class="more-item">Load Sample (3-Option Evo)</button>
               <button type="button" id="btn-reset-all" class="more-item more-danger">Reset All...</button>
               <div class="more-divider"></div>
-              <div id="more-version-label" class="more-version">JPOS Studio</div>
+              <button type="button" id="more-version-label" class="more-version more-version-btn" title="Open Patch Notes">JPOS Studio</button>
             </div>
           </details>
         </div>
       </header>
+    </div>
+
+    <div id="sw-update-banner" class="sw-update-banner hidden" role="status" aria-live="polite">
+      <span>A newer version of JPOS Studio is ready.</span>
+      <button type="button" id="btn-sw-update-now" class="btn btn-sm btn-primary">Tap to Update</button>
     </div>
 
     <main class="workspace">
@@ -98,14 +105,27 @@
               <button type="button" id="btn-clear-pdfs" class="btn btn-sm">Clear</button>
             </div>
           </summary>
+          <div id="draft-recovery-banner" class="draft-banner hidden" role="status" aria-live="polite">
+            <div id="draft-banner-text" class="draft-banner-text"></div>
+            <div class="draft-banner-actions">
+              <button type="button" id="btn-restore-draft" class="btn btn-sm btn-primary">Restore Draft</button>
+              <button type="button" id="btn-dismiss-draft" class="btn btn-sm">Dismiss</button>
+            </div>
+          </div>
           <div id="dropzone" class="dropzone" tabindex="0">
             <strong>Drop up to 5 MPOS PDF files here, or click to select</strong>
             <p>Decodes shifted Great Eastern PDF text locally on your device (RM0 API cost, private).</p>
             <input type="file" id="pdf-input" accept=".pdf,application/pdf" multiple class="hidden" />
           </div>
           <div id="file-chips" class="file-chips"></div>
+          <div id="decode-progress-wrap" class="decode-progress-wrap hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="decode-progress-bar" class="decode-progress-bar"></div>
+          </div>
           <div id="decode-status" class="status-msg">Ready. Drop 1 to 5 MPOS PDFs (powered by PDF Oxide WASM, 100% local &amp; private).</div>
           <div id="parse-warnings" class="parse-warnings"></div>
+          <div id="debug-export-bar" class="debug-export-bar hidden">
+            <button type="button" id="btn-debug-export" class="btn btn-sm">Debug: Export Redacted Layout JSON</button>
+          </div>
           <details id="raw-drawer" class="raw-drawer hidden">
             <summary>Decoded PDF Raw Inspector (Pages 1 &amp; 2)</summary>
             <pre id="raw-preview-text"></pre>
@@ -215,7 +235,14 @@
               </div>
             </div>
             <div class="form-grid">
-              <div class="field"><label for="f-advisor-name">Advisor Name</label><input type="text" id="f-advisor-name" placeholder="Your Name" /></div>
+              <div class="field">
+                <label for="f-advisor-name">Advisor Name</label>
+                <input type="text" id="f-advisor-name" placeholder="Your Name" />
+                <label style="font-size:11px; font-weight:600; color:var(--text-2); display:inline-flex; align-items:center; gap:5px; cursor:pointer; margin-top:4px; text-transform:none; letter-spacing:0;">
+                  <input type="checkbox" id="f-show-prepared-by" checked style="width:auto;" />
+                  Show "Prepared by:" prefix
+                </label>
+              </div>
               <div class="field"><label for="f-agency-phone">Agency Phone</label><input type="text" id="f-agency-phone" /></div>
               <div class="field full"><label for="f-agency-address">Office Address</label><input type="text" id="f-agency-address" /></div>
             </div>
@@ -261,6 +288,7 @@
               <input type="text" id="f-cv-years" class="cv-year-input" value="10, 20, 30" placeholder="e.g. 5, 10, 15" title="Comma-separated years to pull from PDF" />
               <button type="button" id="btn-apply-cv-years" class="btn btn-sm btn-primary">Apply</button>
             </div>
+            <div id="cv-years-feedback" class="cv-year-feedback" role="status" aria-live="polite"></div>
           </div>
           <datalist id="mx-section-list">
             <option value="Plan Overview"></option>
@@ -289,6 +317,11 @@
             </div>
             <button type="button" id="btn-add-custom" class="btn btn-sm" onclick="event.stopPropagation()">+ Add Note</button>
           </summary>
+          <div id="detected-rules-bar" class="detected-rules-bar hidden"></div>
+          <div class="note-presets-bar">
+            <button type="button" id="btn-note-early-ci" class="btn btn-sm">+ Early CI Cap</button>
+            <button type="button" id="btn-note-accel-ci" class="btn btn-sm">+ Accelerated CI Note</button>
+          </div>
           <div id="custom-fields-list" style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;"></div>
           <div class="form-grid">
             <div class="field full">
@@ -310,8 +343,17 @@
               </select>
             </div>
             <div class="field full">
-              <label for="f-advisor-note">Best Advice (Optional on PDF/Word)</label>
-              <textarea id="f-advisor-note"></textarea>
+              <div class="advice-label-bar">
+                <label for="f-advisor-note">Best Advice (Optional on PDF/Word)</label>
+                <div class="advice-label-actions">
+                  <div class="segmented segmented-xs" aria-label="Best Advice language">
+                    <button type="button" class="seg-btn active" id="btn-advice-en" data-advice-lang="en">EN</button>
+                    <button type="button" class="seg-btn" id="btn-advice-bm" data-advice-lang="bm">BM</button>
+                  </div>
+                  <button type="button" id="btn-clear-advice" class="btn btn-sm">Clear</button>
+                </div>
+              </div>
+              <textarea id="f-advisor-note" class="advice-textarea" rows="5" placeholder="Optional advisor recommendation (EN)"></textarea>
             </div>
             <div class="field">
               <label for="f-campaign-en">Campaign Strip (EN)</label>
@@ -339,6 +381,9 @@
           </div>
           <div class="preview-bar-right">
             <button type="button" id="btn-quick-edit" class="btn btn-sm" aria-pressed="false" title="Tap items on the preview to edit directly">Quick Edit</button>
+            <button type="button" id="btn-preview-diffs" class="btn btn-sm" aria-pressed="false" title="Dim identical rows so differences pop">Diffs Only</button>
+            <button type="button" id="btn-preview-brief" class="btn btn-sm" aria-pressed="false" title="Switch to compact BLUF Life Brief">Life Brief</button>
+            <button type="button" id="btn-preview-spouse" class="btn btn-sm btn-amber" title="Open 1-Page Spouse Decision Sheet">Spouse Sheet</button>
             <div class="segmented" id="zoom-step-seg" aria-label="Manual zoom">
               <button type="button" class="seg-btn" id="btn-zoom-out" title="Zoom Out">-</button>
               <button type="button" class="seg-btn" id="btn-zoom-reset" title="Reset Zoom">100%</button>
@@ -355,21 +400,24 @@
           <div id="sheet-overflow" class="status-msg" role="alert" hidden></div>
           <div id="tab-sheet-wrap" class="sheet-viewport">
             <div id="tab-sheet" class="sheet-scale-box"></div>
+            <output id="preview-spotlight-bar" class="preview-spotlight-bar" aria-live="polite" hidden></output>
           </div>
-
-          <div id="tab-story" class="hidden"></div>
+          <div id="preview-brief-host" class="preview-brief-host hidden"></div>
 
           <div id="tab-poster" class="hidden">
-            <div class="bento-2">
+            <div class="poster-stack">
               <div class="prompt-box">
-                <div class="sec-head" style="margin-bottom:6px;">
+                <div class="sec-head" style="margin-bottom:8px;">
                   <div>
                     <div class="sec-kicker">OFFLINE POSTER</div>
                     <h3 class="sec-title">WhatsApp PNG</h3>
                   </div>
-                  <button type="button" id="btn-export-png" class="btn btn-primary btn-sm">Download PNG</button>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-expand-poster" class="btn btn-sm">Expand Preview</button>
+                    <button type="button" id="btn-export-png" class="btn btn-primary btn-sm">Download PNG</button>
+                  </div>
                 </div>
-                <div id="poster-preview"></div>
+                <div id="poster-preview" class="poster-preview-stage" title="Click to expand preview"></div>
               </div>
 
               <div class="prompt-box">
@@ -389,43 +437,81 @@
           </div>
 
           <div id="tab-pitch" class="hidden">
-            <div class="wa-slot-bar">
-              <div class="field">
-                <label for="f-slot-en">Meeting Slot (EN) - Used in Closing Line</label>
-                <input type="text" id="f-slot-en" placeholder="e.g. our chat tomorrow at 3pm" />
-              </div>
-              <div class="field">
-                <label for="f-slot-bm">Meeting Slot (BM) - Digunakan dalam Penutup</label>
-                <input type="text" id="f-slot-bm" placeholder="cth. sesi kita esok jam 3 petang" />
+            <div class="pitch-template-bar" role="tablist" aria-label="WhatsApp Pitch Templates">
+              <button type="button" class="pitch-tpl-btn active" data-pitch-tpl="followup" role="tab" aria-selected="true">1. Warm Follow-Up</button>
+              <button type="button" class="pitch-tpl-btn" data-pitch-tpl="cold_blast" role="tab" aria-selected="false">2. Cold Blast</button>
+              <button type="button" class="pitch-tpl-btn" data-pitch-tpl="hot_closer" role="tab" aria-selected="false">3. Hot Closer</button>
+              <button type="button" class="pitch-tpl-btn" data-pitch-tpl="warm_reconnect" role="tab" aria-selected="false">4. Warm Reconnect</button>
+              <button type="button" class="pitch-tpl-btn" data-pitch-tpl="mini_table" role="tab" aria-selected="false">5. Mini-Table</button>
+            </div>
+            <div class="meeting-builder">
+              <div class="sec-kicker" style="margin-bottom:6px;">MEETING &amp; FOLLOW-UP BUILDER (2-OPTION CLOSE)</div>
+              <div class="meeting-builder-grid">
+                <div class="field">
+                  <label for="f-meet-date-1">Option 1 Date</label>
+                  <input type="date" id="f-meet-date-1" />
+                </div>
+                <div class="field">
+                  <label for="f-meet-time-1">Option 1 Time</label>
+                  <input type="time" id="f-meet-time-1" />
+                </div>
+                <div class="field">
+                  <label for="f-meet-date-2">Option 2 Date</label>
+                  <input type="date" id="f-meet-date-2" />
+                </div>
+                <div class="field">
+                  <label for="f-meet-time-2">Option 2 Time</label>
+                  <input type="time" id="f-meet-time-2" />
+                </div>
+                <div class="field meet-loc-field">
+                  <label for="f-meet-location">Location / Platform</label>
+                  <input type="text" id="f-meet-location" placeholder="e.g. Starbucks Wangsa Walk, Zoom, your office" />
+                  <div class="meet-loc-chips">
+                    <button type="button" class="mx-pill-btn" data-meet-loc="Zoom">Zoom</button>
+                    <button type="button" class="mx-pill-btn" data-meet-loc="Google Meet">Google Meet</button>
+                    <button type="button" class="mx-pill-btn" data-meet-loc="Coffee">Coffee</button>
+                    <button type="button" class="mx-pill-btn" data-meet-loc="Office">Office</button>
+                  </div>
+                </div>
+                <div class="field meet-style-field">
+                  <label for="f-meet-close-style">Closing Style</label>
+                  <select id="f-meet-close-style">
+                    <option value="direct">Direct 2-Option Close</option>
+                    <option value="walkthrough">Casual 15-Min Walkthrough</option>
+                    <option value="catchup">Low-Pressure Coffee / Online Catch-Up</option>
+                  </select>
+                </div>
               </div>
             </div>
             <div class="bento-2">
               <div class="pitch-box">
                 <div class="sec-head" style="margin-bottom:4px;">
                   <div>
-                    <div class="sec-kicker">WHATSAPP NUMBER 1</div>
-                    <h3 class="sec-title">English Copy (Natural)</h3>
+                    <div class="sec-kicker">WHATSAPP COPY</div>
+                    <h3 class="sec-title">English Copy (Editable)</h3>
                   </div>
                   <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-reset-en" class="btn btn-sm">Reset</button>
                     <button type="button" id="btn-share-en" class="btn btn-sm">Share</button>
                     <button type="button" id="btn-copy-en" class="btn btn-sm btn-primary">Copy EN</button>
                   </div>
                 </div>
-                <pre id="pitch-en-pre"></pre>
+                <textarea id="pitch-en-pre" class="pitch-textarea" rows="13" aria-label="English WhatsApp Pitch"></textarea>
               </div>
 
               <div class="pitch-box">
                 <div class="sec-head" style="margin-bottom:4px;">
                   <div>
-                    <div class="sec-kicker">WHATSAPP NUMBER 1</div>
-                    <h3 class="sec-title">Bahasa Melayu Copy (Santai)</h3>
+                    <div class="sec-kicker">WHATSAPP COPY</div>
+                    <h3 class="sec-title">Bahasa Melayu Copy (Editable)</h3>
                   </div>
                   <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-reset-bm" class="btn btn-sm">Reset</button>
                     <button type="button" id="btn-share-bm" class="btn btn-sm">Share</button>
                     <button type="button" id="btn-copy-bm" class="btn btn-sm btn-primary">Copy BM</button>
                   </div>
                 </div>
-                <pre id="pitch-bm-pre"></pre>
+                <textarea id="pitch-bm-pre" class="pitch-textarea" rows="13" aria-label="Bahasa Melayu WhatsApp Pitch"></textarea>
               </div>
             </div>
           </div>
@@ -441,52 +527,32 @@
     </nav>
   </div>
 
-  <!-- Fullscreen Story Presentation Overlay -->
-  <div id="story-present-overlay" class="story-present-overlay hidden" role="dialog" aria-modal="true" aria-label="Story Presentation Mode">
-    <div class="story-present-topbar">
-      <div id="story-present-meta" class="story-present-meta">JPOS Story Mode</div>
-      <div class="story-present-controls">
-        <button type="button" id="btn-story-present-lang" class="ph-btn">EN / BM</button>
-        <button type="button" id="btn-story-present-exit" class="ph-btn ph-exit">Exit</button>
-      </div>
-    </div>
-    <div id="story-present-stage" class="story-present-stage">
-      <div id="story-present-host" class="story-present-host"></div>
-    </div>
-    <div class="story-present-hud">
-      <button type="button" id="btn-story-present-prev" class="ph-btn">&#8592; Back</button>
-      <div id="story-present-dots" class="story-present-dots"></div>
-      <button type="button" id="btn-story-present-next" class="ph-btn ph-next">Next &#8594;</button>
-    </div>
-  </div>
-
   <!-- Fullscreen Client Present Mode Overlay -->
   <div id="present-overlay" class="present-overlay hidden" role="dialog" aria-modal="true" aria-label="Client Presentation">
     <div id="present-bridge-banner" class="present-bridge-banner hidden" role="status">
       <span id="present-bridge-text">Highlighted: exact benefits from your story</span>
-      <button type="button" id="btn-clear-bridge" class="ph-btn">Clear Highlight</button>
+      <button type="button" id="btn-clear-bridge" class="ph-btn">Clear</button>
     </div>
     <div id="present-storyboard-host" class="present-storyboard-host hidden"></div>
     <div id="present-brief-host" class="present-brief-host hidden"></div>
-    <div id="present-diff-modal" class="present-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="What's Different Comparison"></div>
-    <div id="present-spouse-modal" class="present-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="1-Page Spouse Decision Sheet"></div>
     <div id="present-stage" class="present-stage">
       <div id="present-sheet-host" class="present-sheet-host"></div>
     </div>
     <div class="present-hud">
       <output id="present-daily" aria-live="polite" hidden></output>
       <button type="button" id="btn-present-exit" class="ph-btn ph-exit">Exit</button>
-      <button type="button" id="btn-present-matrix" class="ph-btn is-active">Matrix</button>
-      <button type="button" id="btn-present-brief" class="ph-btn">Life Brief</button>
-      <button type="button" id="btn-present-storyboard" class="ph-btn ph-story">Storyboard</button>
-      <button type="button" id="btn-present-diff" class="ph-btn ph-diff">What's Different</button>
-      <button type="button" id="btn-present-spouse" class="ph-btn ph-spouse">Spouse Sheet</button>
-      <button type="button" id="btn-present-lang" class="ph-btn">EN / BM</button>
-      <button type="button" id="btn-present-orient" class="ph-btn">Portrait / Landscape</button>
+      <div class="ph-seg" role="group" aria-label="Present View">
+        <button type="button" id="btn-present-matrix" class="ph-btn is-active">Matrix</button>
+        <button type="button" id="btn-present-brief" class="ph-btn">Brief</button>
+        <button type="button" id="btn-present-storyboard" class="ph-btn ph-story">Story</button>
+      </div>
+      <button type="button" id="btn-present-diffs" class="ph-btn ph-diff" aria-pressed="false">Diffs</button>
+      <button type="button" id="btn-present-spouse" class="ph-btn ph-spouse">Spouse</button>
+      <button type="button" id="btn-present-lang" class="ph-btn">EN/BM</button>
+      <button type="button" id="btn-present-orient" class="ph-btn">Orient</button>
       <button type="button" id="btn-present-zout" class="ph-btn">-</button>
       <button type="button" id="btn-present-zreset" class="ph-btn">Fit</button>
       <button type="button" id="btn-present-zin" class="ph-btn">+</button>
-      <span class="ph-hint">Tap column to spotlight</span>
     </div>
   </div>
 
@@ -652,6 +718,36 @@
     </div>
   </dialog>
 
+  <!-- What's New / Patch Notes Modal (<dialog>) -->
+  <dialog id="changelog-dialog" class="jpos-dialog jpos-dialog-lg">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">RELEASE HISTORY</div>
+        <h3 class="sec-title">What's New in JPOS Studio</h3>
+      </div>
+      <button type="button" id="btn-close-changelog-x" class="btn btn-sm">Close</button>
+    </div>
+    <div id="changelog-body" class="changelog-body"></div>
+    <div class="dlg-actions" style="margin-top:14px;">
+      <button type="button" id="btn-close-changelog" class="btn btn-primary">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Poster Full-Size Lightbox Modal (<dialog>) -->
+  <dialog id="poster-lightbox-dialog" class="jpos-dialog poster-lightbox-dialog">
+    <div class="dlg-head">
+      <div>
+        <div class="sec-kicker">OFFLINE WHATSAPP PNG</div>
+        <h3 class="sec-title">Full-Size Poster Preview</h3>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" id="btn-lightbox-download" class="btn btn-primary btn-sm">Download PNG</button>
+        <button type="button" id="btn-close-poster-lightbox" class="btn btn-sm">Close</button>
+      </div>
+    </div>
+    <div id="poster-lightbox-host" class="poster-lightbox-host"></div>
+  </dialog>
+
   <!-- Contextual Floating Quick-Edit Popover (Live Preview Only) -->
   <div id="quick-edit-popover" class="qe-popover hidden" role="dialog" aria-label="Quick Edit">
     <div class="qe-head">
@@ -664,8 +760,49 @@
     </div>
   </div>
 
+  <!-- Shared 1-Page Spouse Decision Sheet Modal (Live Preview & Present Mode) -->
+  <div id="spouse-modal" class="present-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="1-Page Spouse Decision Sheet"></div>
+
   <div id="print-root"></div>
 
   <script type="module" src="/src/main.ts"></script>
+  <script>
+    (function () {
+      function healStaleStylesheet() {
+        try {
+          if (sessionStorage.getItem("jpos_css_healed") === "1") return;
+          sessionStorage.setItem("jpos_css_healed", "1");
+          var tasks = [];
+          if ("serviceWorker" in navigator) {
+            tasks.push(
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              }).catch(function () {})
+            );
+          }
+          if ("caches" in window) {
+            tasks.push(
+              caches.keys().then(function (keys) {
+                return Promise.all(
+                  keys.filter(function (k) { return k.indexOf("jpos:") === 0; }).map(function (k) { return caches.delete(k); })
+                );
+              }).catch(function () {})
+            );
+          }
+          Promise.all(tasks).finally(function () { window.location.reload(); });
+        } catch (e) {}
+      }
+      document.addEventListener("error", function (ev) {
+        var t = ev.target;
+        if (t && t.tagName === "LINK" && t.rel === "stylesheet") healStaleStylesheet();
+      }, true);
+      window.addEventListener("load", function () {
+        try {
+          var teal = getComputedStyle(document.documentElement).getPropertyValue("--teal").trim();
+          if (!teal) healStaleStylesheet();
+        } catch (e) {}
+      });
+    })();
+  </script>
 </body>
 </html>

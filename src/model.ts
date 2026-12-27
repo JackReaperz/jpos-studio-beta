@@ -4,7 +4,26 @@ const text = v.string();
 const amount = v.union([v.literal(""), v.number()]);
 const cost = v.union([text, v.number()]);
 const themes = ["signature", "evolusi", "shield", "chinta", "megaplus", "nova", "majestik"] as const;
-const rider = v.object({ name: text, sum_covered_myr: amount, monthly_myr: cost, annual_myr: cost });
+const rider = v.object({
+  name: text,
+  sum_covered_myr: amount,
+  monthly_myr: cost,
+  annual_myr: cost,
+  coverage_term_years: v.nullish(v.number()),
+  catalogId: v.optional(text),
+  unmapped: v.optional(v.boolean()),
+});
+const detectedRule = v.object({
+  ruleId: text,
+  severity: v.picklist(["warning", "info", "promo"]),
+  title_en: text,
+  title_bm: text,
+  body_en: text,
+  body_bm: text,
+  matchedKeyword: text,
+  snippet: text,
+  page: v.number(),
+});
 const maturity = v.object({
   surrender: v.optional(
     v.array(v.object({ year: v.number(), piaX: v.number(), piaY: v.number(), puaX: v.number(), puaY: v.number() })),
@@ -56,17 +75,15 @@ const option = v.object({
     ),
   ),
 });
-const row = v.object({ section: text, label: text, values: v.array(text), merge_same: v.optional(v.boolean()) });
+const row = v.object({
+  section: text,
+  label: text,
+  values: v.array(text),
+  merge_same: v.optional(v.boolean()),
+  catalogId: v.optional(text),
+  unmapped: v.optional(v.boolean()),
+});
 const logo = v.optional(v.pipe(text, v.regex(/^(?:data:image\/[\w.+-]+;base64,[\w+/=]+)?$/)));
-const storyContext = v.optional(
-  v.object({
-    archetype: v.optional(v.picklist(["auto", "breadwinner", "medical", "ci_freeze", "legacy"])),
-    monthly_commitments_myr: v.optional(amount),
-    protecting_label: v.optional(text),
-    active_option_index: v.optional(v.number()),
-    path_view: v.optional(v.picklist(["both", "without", "with"])),
-  }),
-);
 export const proposalSchema = v.pipe(
   v.object({
     orientation: v.picklist(["portrait", "landscape"]),
@@ -82,6 +99,7 @@ export const proposalSchema = v.pipe(
     is_multi_plan: v.optional(v.boolean()),
     comparison_title: v.optional(text),
     parse_warnings: v.optional(v.array(text)),
+    detected_rules: v.optional(v.array(detectedRule)),
     plan_type_label: v.optional(text),
     payment_term: text,
     coverage_term: text,
@@ -91,12 +109,24 @@ export const proposalSchema = v.pipe(
     campaign_banner: text,
     campaign_banner_bm: text,
     advisor_note: text,
+    advisor_note_bm: v.optional(text),
+    concept_frame_key: v.optional(text),
     advisor_name: v.optional(text),
+    show_prepared_by: v.optional(v.boolean()),
     agency_phone: v.optional(text),
     agency_address: v.optional(text),
     custom_ge_logo: logo,
     custom_il_logo: logo,
     show_branding: v.optional(v.boolean()),
+    story: v.optional(
+      v.object({
+        archetype: v.optional(v.picklist(["auto", "breadwinner", "medical", "ci_freeze", "legacy"])),
+        monthly_commitments_myr: v.optional(amount),
+        protecting_label: v.optional(text),
+        active_option_index: v.optional(v.number()),
+        path_view: v.optional(v.picklist(["both", "without", "with"])),
+      }),
+    ),
     show_pillars: v.optional(v.boolean()),
     show_cash_value: v.optional(v.boolean()),
     cash_value_years: v.optional(text),
@@ -106,7 +136,6 @@ export const proposalSchema = v.pipe(
     raw_preview: v.optional(text),
     riders: v.optional(v.array(rider)),
     cash_value_projection: v.optional(milestones),
-    story: storyContext,
   }),
   v.check((p) => p.matrix_rows.every((r) => r.values.length === p.options.length), "Inconsistent comparison columns"),
 );

@@ -39,6 +39,33 @@ export interface RiderItem {
   sum_covered_myr: number | "";
   monthly_myr: number | string;
   annual_myr: number | string;
+  coverage_term_years?: number | null;
+  catalogId?: string;
+  unmapped?: boolean;
+}
+
+export interface DetectedRuleSummary {
+  ruleId: string;
+  severity: "warning" | "info" | "promo";
+  title_en: string;
+  title_bm: string;
+  body_en: string;
+  body_bm: string;
+  matchedKeyword: string;
+  snippet: string;
+  page: number;
+}
+
+export interface DebugLayoutHeaderMeta {
+  label: string;
+  x: number;
+  y: number;
+}
+
+export interface ParsedDebugMeta {
+  pageCount: number;
+  benefitHeaders: DebugLayoutHeaderMeta[];
+  cashValueHeaders: DebugLayoutHeaderMeta[];
 }
 
 export interface CashValueRow {
@@ -105,6 +132,8 @@ export interface ParsedQuotation {
   all_cash_values: CashValueRow[];
   missing_fields: string[];
   raw_preview: string;
+  detected_rules?: DetectedRuleSummary[];
+  debug_meta?: ParsedDebugMeta;
 }
 
 export interface OptionItem {
@@ -136,6 +165,8 @@ export interface MatrixRow {
   label: string;
   values: string[];
   merge_same?: boolean;
+  catalogId?: string;
+  unmapped?: boolean;
 }
 
 export interface CustomField {
@@ -163,7 +194,10 @@ export interface ProposalState {
   meeting_slot_en: string;
   meeting_slot_bm: string;
   advisor_name?: string;
+  show_prepared_by?: boolean;
+  concept_frame_key?: string;
   advisor_note: string;
+  advisor_note_bm?: string;
   campaign_banner: string;
   campaign_banner_bm: string;
   show_branding?: boolean;
@@ -180,6 +214,7 @@ export interface ProposalState {
   riders?: RiderItem[];
   cash_value_projection?: CashValueMilestone[];
   parse_warnings?: string[];
+  detected_rules?: DetectedRuleSummary[];
   raw_preview?: string;
   story?: StoryContext;
 }

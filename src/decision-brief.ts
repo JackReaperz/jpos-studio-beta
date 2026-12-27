@@ -18,44 +18,45 @@ export type ObjectionId =
   | "cash_value"
   | "claim_speed";
 
-export interface LifeOutcomeCard {
-  id: "hospital" | "ci" | "family";
+export type MatrixRowKind = "cost" | "cash_value" | "meta" | "benefit";
+
+export interface PlanStrengthCard {
+  id: "medical" | "ci" | "family" | "accidental" | "waiver" | "cash_value";
   kicker: string;
   title: string;
   headline: string;
-  detail: string;
-  isCovered: boolean;
+  oneLiner: string;
 }
 
 export interface PriorityFlowStep {
   stepNum: number;
   tag: string;
   question: string;
-  ifNo: string;
-  ifYes: string;
+  actionCue: string;
 }
 
-export interface GapUpgradeItem {
+export interface SpotlightDeltaChip {
+  kind: "benefit" | "cash_value" | "cost";
   label: string;
-  fromVal: string;
-  toVal: string;
-  summary: string;
+  deltaText: string;
+  tone: "positive" | "neutral" | "cost";
 }
 
-export interface OptionGapComparison {
-  leftIdx: number;
-  rightIdx: number;
-  leftLabel: string;
-  rightLabel: string;
-  cheaperIdx: number;
-  higherIdx: number;
-  cheaperLabel: string;
-  higherLabel: string;
+export interface SpotlightDeltaData {
+  lang: DocLang;
+  targetIdx: number;
+  baselineIdx: number;
+  targetLabel: string;
+  baselineLabel: string;
+  monthlyMyr: number;
+  dailyStr: string;
   monthlyDiffMyr: number;
   dailyDiffStr: string;
-  gains: GapUpgradeItem[];
-  giveUps: string[];
-  sameCount: number;
+  monthlyDeltaLabel: string;
+  dailyDeltaLabel: string;
+  chips: SpotlightDeltaChip[];
+  sameRowCount: number;
+  changingRowCount: number;
 }
 
 export interface ObjectionQA {
@@ -80,35 +81,71 @@ export interface DecisionBriefData {
   dailyMyr: string;
   concepts: TakafulConceptId[];
   conceptBadges: string[];
-  outcomes: LifeOutcomeCard[];
+  strengths: PlanStrengthCard[];
   flowchartTitle: string;
-  flowchartSubtitle: string;
   flowchartSteps: PriorityFlowStep[];
-  runnerUpGap: OptionGapComparison | null;
   allObjections: ObjectionQA[];
   defaultObjectionIds: ObjectionId[];
   selectedObjections: ObjectionQA[];
+  nextStepPrompt: string;
   disclaimer: string;
+}
+
+function noEmDash(s: string): string {
+  return s.replace(/[\u2013\u2014]/g, "-");
 }
 
 function parseMoney(v: unknown): number {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v !== "string") return 0;
   const s = v.trim();
-  if (!s || s === "-" || s === "—") return 0;
+  if (!s || s === "-" || s === "—" || s === "–") return 0;
   const million = s.match(/([\d,.]+)\s*(?:mil|million|m\b|juta)/i);
   if (million) {
     const n = Number(million[1].replace(/,/g, ""));
     return Number.isFinite(n) ? Math.round(n * 1_000_000) : 0;
   }
-  const cleaned = s.replace(/[^0-9.]/g, "");
-  const n = Number(cleaned);
+  const rmMatch = s.match(/(?:RM\s*)?([\d,]+(?:\.\d+)?)/i);
+  if (!rmMatch) return 0;
+  const n = Number(rmMatch[1].replace(/,/g, ""));
   return Number.isFinite(n) ? n : 0;
 }
 
+function formatCompactRm(amount: number): string {
+  const abs = Math.abs(amount);
+  if (abs >= 1_000_000) {
+    const val = abs / 1_000_000;
+    return `RM${val % 1 === 0 ? val.toFixed(0) : val.toFixed(1)}m`;
+  }
+  if (abs >= 10_000) {
+    const val = abs / 1_000;
+    return `RM${val % 1 === 0 ? val.toFixed(0) : val.toFixed(1)}k`;
+  }
+  return fmtRm(Math.round(abs));
+}
+
+function shortRowLabel(label: string): string {
+  const trimmed = noEmDash(label).trim();
+  const yrMatch = trimmed.match(/^(?:Year|Tahun)\s*(\d+)\s*(?:Cash\s*Value|Nilai\s*Tunai)/i);
+  if (yrMatch) return `Yr ${yrMatch[1]} CV`;
+  if (/total\s*(?:contribution|premium|paid)|jumlah\s*(?:sumbangan|premium)/i.test(trimmed)) {
+    return /premium/i.test(trimmed) ? "Total Premium" : "Total Contribution";
+  }
+  if (/waiver|pengecualian/i.test(trimmed)) return "Waiver";
+  if (/accidental\s*death.*outside/i.test(trimmed)) return "Acc. Death (300%)";
+  if (/accidental\s*death.*public/i.test(trimmed)) return "Acc. Death (200%)";
+  if (/accidental\s*death/i.test(trimmed)) return "Acc. Death";
+  if (/death.*tpd|death\s*or\s*tpd|kematian/i.test(trimmed)) return "Death / TPD";
+  if (/early.*(?:ci|critical)/i.test(trimmed)) return "Early CI";
+  if (/critical\s*illness|penyakit\s*kritikal|\bci\b/i.test(trimmed)) return "CI Cover";
+  if (/annual\s*limit|had\s*tahunan/i.test(trimmed)) return "Annual Limit";
+  if (/room.*board|bilik/i.test(trimmed)) return "Room & Board";
+  return trimmed.length > 22 ? trimmed.slice(0, 20).trimEnd() + "..." : trimmed;
+}
+
 function cleanVal(v: unknown): string {
-  const s = String(v ?? "").trim();
-  if (!s || s === "-" || s === "—" || s === "N/A") return "";
+  const s = noEmDash(String(v ?? "")).trim();
+  if (!s || s === "-" || s === "N/A") return "";
   return s;
 }
 
@@ -116,8 +153,15 @@ function isIncludedVal(v: string): boolean {
   return /included|termasuk|yes|ya|✓|✔|unlimited|tiada had/i.test(v);
 }
 
-function findRowValue(state: ProposalState, colIdx: number, pattern: RegExp): string {
-  const row = state.matrix_rows.find((r) => pattern.test(r.label));
+function isBooleanOnlyVal(v: string): boolean {
+  const cleaned = v.replace(/[✓✔\s]/g, "").toLowerCase();
+  return /^(included|termasuk|yes|ya|no|tidak|optional|pilihan|na|n\/a)$/.test(cleaned);
+}
+
+function findRowValue(state: ProposalState, colIdx: number, pattern: RegExp, exclude?: RegExp): string {
+  const row = state.matrix_rows.find(
+    (r) => pattern.test(r.label) && !(exclude && exclude.test(r.label)),
+  );
   if (!row) return "";
   return cleanVal(row.values[colIdx]);
 }
@@ -125,42 +169,159 @@ function findRowValue(state: ProposalState, colIdx: number, pattern: RegExp): st
 function extractMedicalText(state: ProposalState, opt: OptionItem, colIdx: number): string {
   const direct = cleanVal(opt.medical_annual_limit);
   if (direct) return direct;
-  return findRowValue(state, colIdx, /annual\s*limit|had\s*tahunan|medical|perubatan/i);
+  return findRowValue(
+    state,
+    colIdx,
+    /annual\s*limit|had\s*tahunan|medical\s*limit/i,
+    /deductible|deduktibel|co-?pay|ko-?takaful/i,
+  );
 }
 
 function extractRoomBoard(state: ProposalState, colIdx: number): string {
   return findRowValue(state, colIdx, /room\s*(?:&|and)?\s*board|bilik/i);
 }
 
-function extractCiText(state: ProposalState, opt: OptionItem, colIdx: number): string {
-  const fromRow = findRowValue(state, colIdx, /critical\s*illness|penyakit\s*kritikal|\bci\b/i);
-  if (fromRow) return fromRow;
+/**
+ * Strictly extracts a monetary Critical Illness lump-sum benefit.
+ * NEVER matches Waiver of Contribution / Premium (CI / TPD) rows or boolean "Included" text.
+ */
+export function extractCiLumpSum(state: ProposalState, opt: OptionItem, colIdx: number): string {
+  const ciRows = state.matrix_rows.filter(
+    (r) =>
+      !/waiver|pengecualian/i.test(r.label) &&
+      /critical\s*illness|penyakit\s*kritikal|\bci\b/i.test(r.label),
+  );
+  for (const row of ciRows) {
+    const val = cleanVal(row.values[colIdx]);
+    if (!val || isBooleanOnlyVal(val)) continue;
+    if (parseMoney(val) > 0) return val;
+  }
   const riders = opt.riders?.length ? opt.riders : state.riders || [];
-  const ci = riders.find((r) => /critical\s*illness|\bci\b|penyakit\s*kritikal|crisis/i.test(r.name));
-  return ci?.sum_covered_myr ? fmtRm(ci.sum_covered_myr) : "";
+  const ciRider = riders.find(
+    (r) =>
+      !/waiver|pengecualian/i.test(r.name) &&
+      /critical\s*illness|\bci\b|penyakit\s*kritikal|crisis/i.test(r.name),
+  );
+  const riderAmt = parseMoney(ciRider?.sum_covered_myr);
+  if (riderAmt > 0) return fmtRm(riderAmt);
+  return "";
 }
 
-function extractEarlyCiText(state: ProposalState, colIdx: number): string {
-  return findRowValue(state, colIdx, /early\s*(?:lifetime\s*)?ci|awal|peringkat\s*awal/i);
+function extractEarlyCiLumpSum(state: ProposalState, colIdx: number): string {
+  const val = findRowValue(
+    state,
+    colIdx,
+    /early\s*(?:lifetime\s*)?(?:ci|critical)|peringkat\s*awal/i,
+    /waiver|pengecualian|cap/i,
+  );
+  if (!val || isBooleanOnlyVal(val) || parseMoney(val) <= 0) return "";
+  return val;
 }
 
-function extractWaiverText(state: ProposalState, colIdx: number): string {
-  return findRowValue(state, colIdx, /waiver|pengecualian/i);
+export function extractWaiver(state: ProposalState, colIdx: number): string {
+  const val = findRowValue(state, colIdx, /waiver|pengecualian/i);
+  if (!val) return "";
+  return isIncludedVal(val) ? val : "";
+}
+
+export function extractAccidentalDeath(
+  state: ProposalState,
+  colIdx: number,
+): { headline: string; label: string; amount: number } | null {
+  let best: { headline: string; label: string; amount: number } | null = null;
+  state.matrix_rows.forEach((row) => {
+    if (!/accidental\s*death|kematian\s*kemalangan|accident/i.test(row.label)) return;
+    const raw = cleanVal(row.values[colIdx]);
+    if (!raw) return;
+    const amount = parseMoney(raw);
+    if (amount <= 0) return;
+    if (!best || amount > best.amount) {
+      best = { headline: raw, label: row.label, amount };
+    }
+  });
+  return best;
 }
 
 function extractDeathText(state: ProposalState, opt: OptionItem, colIdx: number): string {
-  const fromRow = findRowValue(state, colIdx, /death|kematian|tpd|hilang\s*upaya|sum\s*(?:covered|assured)/i);
-  if (fromRow) return fromRow;
+  const fromRow = findRowValue(
+    state,
+    colIdx,
+    /(?:death|kematian|tpd|hilang\s*upaya|sum\s*(?:covered|assured))/i,
+    /accidental|kemalangan|waiver|pengecualian|khairat|compassionate/i,
+  );
+  if (fromRow && !isBooleanOnlyVal(fromRow) && parseMoney(fromRow) > 0) return fromRow;
   const num = parseMoney(opt.sum_covered_myr);
   return num > 0 ? fmtRm(num) : "";
 }
 
-function extractCashValueText(state: ProposalState, colIdx: number): string {
-  const rows = state.matrix_rows.filter((r) => /cash\s*value|nilai\s*tunai|year\s*\d+|tahun\s*\d+/i.test(r.label));
-  if (!rows.length) return "";
-  const last = rows[rows.length - 1];
-  const val = cleanVal(last.values[colIdx]);
-  return val ? `${last.label}: ${val}` : "";
+function extractCashValueHighlight(
+  state: ProposalState,
+  opt: OptionItem,
+  colIdx: number,
+): { label: string; value: string; amount: number; yearNum: number } | null {
+  let best: { label: string; value: string; amount: number; yearNum: number } | null = null;
+  state.matrix_rows.forEach((row) => {
+    if (!/cash\s*value|nilai\s*tunai|surrender|serahan|maturity\s*value|nilai\s*matang/i.test(row.label)) {
+      return;
+    }
+    const raw = cleanVal(row.values[colIdx]);
+    if (!raw) return;
+    const amount = parseMoney(raw);
+    if (amount <= 0) return;
+    const yrMatch = row.label.match(/(?:year|tahun)\s*(\d+)/i);
+    const yearNum = yrMatch ? Number(yrMatch[1]) : 999;
+    if (!best || yearNum > best.yearNum || (yearNum === best.yearNum && amount > best.amount)) {
+      best = { label: noEmDash(row.label), value: raw, amount, yearNum };
+    }
+  });
+  if (best) return best;
+  const metaHigh = opt.majestik_meta?.maturity_total_high_myr;
+  if (metaHigh && metaHigh > 0) {
+    return {
+      label: "Maturity Projection",
+      value: fmtRm(metaHigh),
+      amount: metaHigh,
+      yearNum: 999,
+    };
+  }
+  return null;
+}
+
+function extractPayTermShort(state: ProposalState, opt: OptionItem, colIdx: number): string {
+  const fromRow = findRowValue(state, colIdx, /term\s*of\s*(?:contribution|premium)|tempoh\s*bayaran/i);
+  if (fromRow) return fromRow;
+  return cleanVal(opt.payment_term || state.payment_term);
+}
+
+/**
+ * Strict row classifier so Cost increases (Total Contribution, Balancer)
+ * are NEVER mislabeled as Benefit gains or "smaller cushion".
+ */
+export function classifyMatrixRow(label: string, section = ""): MatrixRowKind {
+  const l = label.trim();
+  const s = section.trim();
+  if (/waiver|pengecualian/i.test(l)) return "benefit";
+  if (
+    /cash\s*value|nilai\s*tunai|surrender|serahan|maturity\s*(?:value|booster|total)|nilai\s*matang/i.test(
+      `${s} ${l}`,
+    ) &&
+    !/maturity\s*age|umur\s*matang|plan\s*maturity/i.test(l)
+  ) {
+    return "cash_value";
+  }
+  if (
+    /total\s*(?:contribution|premium|paid)|jumlah\s*(?:sumbangan|premium|bayaran)|balancer|monthly\s*(?:contribution|premium)|annual\s*(?:contribution|premium)/i.test(
+      l,
+    )
+  ) {
+    return "cost";
+  }
+  if (
+    /term\s*of|plan\s*maturity|maturity\s*age|tempoh|umur\s*matang|pay\s*mode|payment\s*term/i.test(l)
+  ) {
+    return "meta";
+  }
+  return "benefit";
 }
 
 export function detectPlanConcepts(state: ProposalState, heroIdx: number): TakafulConceptId[] {
@@ -171,14 +332,14 @@ export function detectPlanConcepts(state: ProposalState, heroIdx: number): Takaf
   const concepts: TakafulConceptId[] = [];
   const planText = `${opt.plan_name || ""} ${state.plan_name || ""}`.toLowerCase();
   const medText = extractMedicalText(visible, opt, heroIdx);
-  const ciText = extractCiText(visible, opt, heroIdx);
+  const ciText = extractCiLumpSum(visible, opt, heroIdx);
   const deathMyr = parseMoney(extractDeathText(visible, opt, heroIdx) || opt.sum_covered_myr);
-  const hasCv = Boolean(extractCashValueText(visible, heroIdx));
+  const hasCv = Boolean(extractCashValueHighlight(visible, opt, heroIdx));
 
   if (medText || /medi|shield|evolusi|signature|hospital/i.test(planText)) {
     concepts.push("medical");
   }
-  if (ciText || /ci|critical|income/i.test(planText)) {
+  if (ciText) {
     concepts.push("income_ci");
   }
   if (deathMyr >= 500_000 || /majestik|mega\s*plus|legacy|hibah|estate/i.test(planText)) {
@@ -193,133 +354,377 @@ export function detectPlanConcepts(state: ProposalState, heroIdx: number): Takaf
   return concepts;
 }
 
-export function buildOptionGapComparison(
-  state: ProposalState,
-  leftIdx: number,
-  rightIdx: number,
-): OptionGapComparison | null {
+/**
+ * Dynamic Top-3 Actual Plan Strengths: surfaces ONLY benefits that actually exist
+ * on the quoted option. Zero "Not Included" filler cards.
+ */
+export function buildPlanStrengths(state: ProposalState, heroIdx: number): PlanStrengthCard[] {
   const visible = visibleProposal(state);
-  if (visible.options.length < 2) return null;
-  const safeLeft = Math.max(0, Math.min(visible.options.length - 1, leftIdx));
-  let safeRight = Math.max(0, Math.min(visible.options.length - 1, rightIdx));
-  if (safeLeft === safeRight) {
-    safeRight = safeLeft === 0 ? 1 : 0;
-  }
-
-  const optL = visible.options[safeLeft];
-  const optR = visible.options[safeRight];
-  const lMonth = Number(optL.monthly_myr || 0);
-  const rMonth = Number(optR.monthly_myr || 0);
-  const cheaperIdx = lMonth <= rMonth ? safeLeft : safeRight;
-  const higherIdx = lMonth <= rMonth ? safeRight : safeLeft;
-  const cheaperOpt = visible.options[cheaperIdx];
-  const higherOpt = visible.options[higherIdx];
-
-  const monthlyDiff = new Decimal(higherOpt.monthly_myr || 0)
-    .minus(cheaperOpt.monthly_myr || 0)
-    .abs()
-    .toDecimalPlaces(2)
-    .toNumber();
-  const annualDiff = new Decimal(higherOpt.annual_myr || monthlyDiff * 12)
-    .minus(cheaperOpt.annual_myr || 0)
-    .abs()
-    .toNumber();
-  const dailyDiffStr = dailyEstimate(annualDiff > 0 ? annualDiff : monthlyDiff * 12) || "0.00";
+  const opt = visible.options[heroIdx] || visible.options[0];
+  if (!opt) return [];
 
   const isBm = state.doc_lang === "bm";
-  const gains: GapUpgradeItem[] = [];
-  const giveUps: string[] = [];
-  let sameCount = 0;
+  const isTakaful = state.product_line === "takaful";
+  const payWordEn = isTakaful ? "contributions" : "premiums";
+  const payWordBm = isTakaful ? "sumbangan" : "premium";
 
-  visible.matrix_rows.forEach((row) => {
-    const lowVal = cleanVal(row.values[cheaperIdx]);
-    const highVal = cleanVal(row.values[higherIdx]);
-    if (lowVal === highVal) {
-      sameCount++;
-      return;
-    }
-    if (!lowVal && highVal) {
-      gains.push({
-        label: row.label,
-        fromVal: isBm ? "Tiada" : "Not included",
-        toVal: highVal,
-        summary: isBm ? `Membuka manfaat ${row.label}: ${highVal}` : `Unlocks ${row.label}: ${highVal}`,
-      });
-      giveUps.push(isBm ? `Tiada ${row.label} dalam ${cheaperOpt.label}` : `No ${row.label} in ${cheaperOpt.label}`);
-      return;
-    }
-    if (lowVal && !highVal) {
-      gains.push({
-        label: row.label,
-        fromVal: lowVal,
-        toVal: isBm ? "Tiada" : "Not included",
-        summary: isBm ? `${cheaperOpt.label} ada ${row.label} (${lowVal})` : `${cheaperOpt.label} includes ${row.label} (${lowVal})`,
-      });
-      return;
-    }
+  const strengths: PlanStrengthCard[] = [];
+  const medText = extractMedicalText(visible, opt, heroIdx);
+  const rbText = extractRoomBoard(visible, heroIdx);
+  const ciText = extractCiLumpSum(visible, opt, heroIdx);
+  const earlyCiText = extractEarlyCiLumpSum(visible, heroIdx);
+  const deathText = extractDeathText(visible, opt, heroIdx);
+  const accDeath = extractAccidentalDeath(visible, heroIdx);
+  const waiverVal = extractWaiver(visible, heroIdx);
+  const cvBest = extractCashValueHighlight(visible, opt, heroIdx);
+  const payTerm = extractPayTermShort(visible, opt, heroIdx);
 
-    const lowNum = parseMoney(lowVal);
-    const highNum = parseMoney(highVal);
-    if (lowNum > 0 && highNum > 0 && highNum !== lowNum) {
-      const delta = highNum - lowNum;
-      if (delta > 0) {
-        gains.push({
-          label: row.label,
-          fromVal: lowVal,
-          toVal: highVal,
-          summary: isBm
-            ? `${row.label}: naik +${fmtRm(delta)} (daripada ${lowVal} ke ${highVal})`
-            : `${row.label}: +${fmtRm(delta)} higher (${lowVal} -> ${highVal})`,
-        });
-        giveUps.push(
-          isBm
-            ? `${fmtRm(delta)} kurang perlindungan untuk ${row.label}`
-            : `${fmtRm(delta)} smaller cushion on ${row.label}`,
-        );
-      } else {
-        gains.push({
-          label: row.label,
-          fromVal: lowVal,
-          toVal: highVal,
-          summary: `${row.label}: ${lowVal} -> ${highVal}`,
-        });
-      }
-      return;
-    }
-
-    if (isIncludedVal(highVal) && !isIncludedVal(lowVal)) {
-      gains.push({
-        label: row.label,
-        fromVal: lowVal || (isBm ? "Tiada" : "Not included"),
-        toVal: highVal,
-        summary: isBm ? `Termasuk ${row.label}` : `Unlocks ${row.label} (${highVal})`,
-      });
-      giveUps.push(isBm ? `Tiada ${row.label}` : `Gives up ${row.label}`);
-      return;
-    }
-
-    gains.push({
-      label: row.label,
-      fromVal: lowVal,
-      toVal: highVal,
-      summary: `${row.label}: ${lowVal} -> ${highVal}`,
+  // 1. Medical Shield (only if present)
+  if (medText) {
+    strengths.push({
+      id: "medical",
+      kicker: isBm ? "PERISAI HOSPITAL" : "MEDICAL SHIELD",
+      title: isBm ? "Bil Hospital Swasta" : "If Hospitalized",
+      headline: medText,
+      oneLiner: isBm
+        ? `Had tahunan${rbText ? ` · Bilik ${rbText}` : ""} untuk lindungi simpanan keluarga.`
+        : `Annual limit${rbText ? ` · ${rbText} R&B` : ""} so savings stay untouched.`,
     });
+  }
+
+  // 2. Critical Illness Lump Sum (only if real RM payout, never Waiver)
+  if (ciText) {
+    strengths.push({
+      id: "ci",
+      kicker: isBm ? "SAKIT KRITIKAL" : "CRITICAL ILLNESS",
+      title: isBm ? "Ganti Gaji Pemulihan" : "If Diagnosed CI",
+      headline: ciText,
+      oneLiner: isBm
+        ? `Tunai sekaligus${earlyCiText ? ` + CI Awal ${earlyCiText}` : ""} semasa fasa pemulihan.`
+        : `Lump-sum cash${earlyCiText ? ` + Early CI ${earlyCiText}` : ""} while you recover.`,
+    });
+  }
+
+  // 3. Family Hibah / Death & TPD
+  if (deathText) {
+    strengths.push({
+      id: "family",
+      kicker: isTakaful ? (isBm ? "HIBAH KELUARGA" : "HIBAH TAKAFUL") : isBm ? "PENAMAAN TERUS" : "DIRECT NOMINATION",
+      title: isBm ? "Kematian / TPD" : "Death or TPD",
+      headline: deathText,
+      oneLiner: isTakaful
+        ? isBm
+          ? "Dibayar terus kepada waris dinamakan tanpa beku Faraid."
+          : "Paid directly to your named beneficiary outside Faraid."
+        : isBm
+          ? "Dibayar terus kepada penama tanpa proses pusaka panjang."
+          : "Paid directly to your nominee without lengthy probate.",
+    });
+  }
+
+  // 4. Accidental Death Multiplier (e.g. i-Great Mega Plus up to 300%)
+  if (accDeath && strengths.length < 3) {
+    strengths.push({
+      id: "accidental",
+      kicker: isBm ? "KEMALANGAN" : "ACCIDENTAL DEATH",
+      title: isBm ? "Pampasan Gandaan" : "Accidental Payout",
+      headline: isBm ? `Hingga ${formatCompactRm(accDeath.amount)}` : `Up to ${formatCompactRm(accDeath.amount)}`,
+      oneLiner: isBm
+        ? `${accDeath.headline} untuk kejadian luar jangka.`
+        : `${accDeath.headline} for accidental coverage.`,
+    });
+  }
+
+  // 5. Waiver of Contribution / Premium (paired with Pay Term if known)
+  if (waiverVal && strengths.length < 3 && !cvBest) {
+    strengths.push({
+      id: "waiver",
+      kicker: isBm ? "PENGECUALIAN BAYARAN" : "WAIVER BENEFIT",
+      title: isBm ? `${payTerm ? payTerm + " · " : ""}Percuma Jika CI/TPD` : `${payTerm ? payTerm + " · " : ""}Waived If CI/TPD`,
+      headline: isBm ? "Termasuk" : "Included",
+      oneLiner: isBm
+        ? `Jika sakit kritikal atau TPD, ${payWordBm} masa depan dikecualikan.`
+        : `Future ${payWordEn} waived automatically if diagnosed CI or TPD.`,
+    });
+  }
+
+  // 6. Highest-Year Cash Value (with Waiver note when both exist!)
+  if (cvBest && strengths.length < 3) {
+    const shortYr = cvBest.label.match(/(?:year|tahun)\s*(\d+)/i);
+    const yrTag = shortYr ? (isBm ? `Tahun ${shortYr[1]}` : `Year ${shortYr[1]}`) : cvBest.label;
+    const waiverTail = waiverVal
+      ? isBm
+        ? ` · Termasuk Waiver ${payWordBm}.`
+        : ` · Includes CI/TPD Waiver.`
+      : isBm
+        ? " (Unjuran, tidak dijamin)."
+        : " (Projected, non-guaranteed).";
+    strengths.push({
+      id: "cash_value",
+      kicker: isBm ? "NILAI TUNAI (TIDAK DIJAMIN)" : "CASH VALUE (NON-GUARANTEED)",
+      title: waiverVal
+        ? isBm
+          ? `${yrTag} + Waiver`
+          : `${payTerm ? payTerm + " · " : ""}${yrTag} + Waiver`
+        : isBm
+          ? `Unjuran ${yrTag}`
+          : `Projected ${yrTag}`,
+      headline: cvBest.value,
+      oneLiner: isBm
+        ? `Anggaran tunai ${yrTag.toLowerCase()}${waiverTail}`
+        : `Non-guaranteed ${yrTag.toLowerCase()} value${waiverTail}`,
+    });
+  }
+
+  // Fallback for Waiver if cash value wasn't present or room remains
+  if (waiverVal && strengths.length < 3 && !strengths.some((s) => s.id === "waiver")) {
+    strengths.push({
+      id: "waiver",
+      kicker: isBm ? "PENGECUALIAN BAYARAN" : "WAIVER BENEFIT",
+      title: isBm ? "Pengecualian CI / TPD" : "Waiver on CI / TPD",
+      headline: isBm ? "Termasuk" : "Included",
+      oneLiner: isBm
+        ? `Jika sakit kritikal atau TPD, ${payWordBm} dikecualikan.`
+        : `Future ${payWordEn} waived if diagnosed CI or TPD.`,
+    });
+  }
+
+  return strengths.slice(0, 3);
+}
+
+/**
+ * Returns row indices grouped by whether values match or differ across
+ * visible columns (or an explicit [target, baseline] pair).
+ */
+export function getDiffRowIndices(
+  state: ProposalState,
+  compareCols?: [number, number],
+): { identical: number[]; changing: number[] } {
+  const visible = visibleProposal(state);
+  const identical: number[] = [];
+  const changing: number[] = [];
+  if (visible.options.length < 2) {
+    visible.matrix_rows.forEach((_, idx) => changing.push(idx));
+    return { identical, changing };
+  }
+
+  visible.matrix_rows.forEach((row, idx) => {
+    if (row.merge_same) {
+      identical.push(idx);
+      return;
+    }
+    const vals = compareCols
+      ? [cleanVal(row.values[compareCols[0]]), cleanVal(row.values[compareCols[1]])]
+      : visible.options.map((_, cIdx) => cleanVal(row.values[cIdx]));
+    const first = vals[0];
+    const allSame = vals.every((v) => v === first);
+    if (allSame) identical.push(idx);
+    else changing.push(idx);
   });
 
+  return { identical, changing };
+}
+
+/**
+ * Compact, low-text numeric delta engine for the Floating Spotlight Card
+ * (Apple / Stripe / Wise pattern). Max 4 chips, zero prose sentences,
+ * zero duplicate labels, strict Cost vs Benefit classification.
+ */
+export function buildSpotlightDelta(
+  state: ProposalState,
+  targetIdx: number,
+  baselineIdx: number,
+): SpotlightDeltaData | null {
+  const visible = visibleProposal(state);
+  if (visible.options.length === 0) return null;
+  const isBm = state.doc_lang === "bm";
+  const safeTarget = Math.max(0, Math.min(visible.options.length - 1, targetIdx));
+  let safeBase = Math.max(0, Math.min(visible.options.length - 1, baselineIdx));
+  if (visible.options.length >= 2 && safeBase === safeTarget) {
+    safeBase = safeTarget === 0 ? 1 : 0;
+  }
+
+  const targetOpt = visible.options[safeTarget];
+  const baseOpt = visible.options[safeBase];
+  const tMonthly = Number(targetOpt.monthly_myr || 0);
+  const tAnnual = Number(targetOpt.annual_myr || tMonthly * 12);
+  const dailyStr = dailyEstimate(tAnnual) || "0.00";
+
+  const bMonthly = Number(baseOpt.monthly_myr || 0);
+  const bAnnual = Number(baseOpt.annual_myr || bMonthly * 12);
+  const monthlyDiffMyr = new Decimal(tMonthly).minus(bMonthly).toDecimalPlaces(2).toNumber();
+  const annualDiffAbs = new Decimal(tAnnual).minus(bAnnual).abs().toNumber();
+  const dailyDiffAbs = dailyEstimate(annualDiffAbs > 0 ? annualDiffAbs : Math.abs(monthlyDiffMyr) * 12) || "0.00";
+  const sign = monthlyDiffMyr > 0 ? "+" : monthlyDiffMyr < 0 ? "-" : "";
+  const monthlyDeltaLabel =
+    monthlyDiffMyr === 0
+      ? isBm
+        ? "Harga sama"
+        : "Same price"
+      : `${sign}${fmtRm(Math.abs(monthlyDiffMyr))}/${isBm ? "bln" : "mo"}`;
+  const dailyDeltaLabel =
+    monthlyDiffMyr === 0 ? "" : `${sign}RM${dailyDiffAbs}/${isBm ? "hari" : "day"}`;
+
+  const benefitChips: SpotlightDeltaChip[] = [];
+  const cvCandidates: Array<{ yearNum: number; chip: SpotlightDeltaChip }> = [];
+  const costChips: SpotlightDeltaChip[] = [];
+  let sameRowCount = 0;
+  let changingRowCount = 0;
+
+  if (visible.options.length >= 2) {
+    visible.matrix_rows.forEach((row) => {
+      if (row.merge_same) {
+        sameRowCount++;
+        return;
+      }
+      const bVal = cleanVal(row.values[safeBase]);
+      const tVal = cleanVal(row.values[safeTarget]);
+      if (bVal === tVal) {
+        sameRowCount++;
+        return;
+      }
+      changingRowCount++;
+      const kind = classifyMatrixRow(row.label, row.section);
+      if (kind === "meta") return;
+
+      const label = shortRowLabel(row.label);
+      const bNum = parseMoney(bVal);
+      const tNum = parseMoney(tVal);
+
+      if (kind === "benefit") {
+        if (!bVal && tVal) {
+          benefitChips.push({
+            kind: "benefit",
+            label,
+            deltaText: isBm ? `+Ada` : `+Included`,
+            tone: "positive",
+          });
+        } else if (bVal && !tVal) {
+          benefitChips.push({
+            kind: "benefit",
+            label,
+            deltaText: isBm ? `-Tiada` : `-Removed`,
+            tone: "neutral",
+          });
+        } else if (bNum > 0 && tNum > 0 && tNum !== bNum) {
+          const d = tNum - bNum;
+          benefitChips.push({
+            kind: "benefit",
+            label,
+            deltaText: `${d > 0 ? "+" : "-"}${formatCompactRm(d)}`,
+            tone: d > 0 ? "positive" : "neutral",
+          });
+        } else if (isIncludedVal(tVal) && !isIncludedVal(bVal)) {
+          benefitChips.push({
+            kind: "benefit",
+            label,
+            deltaText: isBm ? `+Termasuk` : `+Included`,
+            tone: "positive",
+          });
+        } else if (isIncludedVal(bVal) && !isIncludedVal(tVal)) {
+          benefitChips.push({
+            kind: "benefit",
+            label,
+            deltaText: isBm ? `-Tiada` : `-None`,
+            tone: "neutral",
+          });
+        }
+        return;
+      }
+
+      if (kind === "cash_value") {
+        const yrMatch = row.label.match(/(?:year|tahun)\s*(\d+)/i);
+        const yearNum = yrMatch ? Number(yrMatch[1]) : 999;
+        if (bNum > 0 && tNum > 0 && tNum !== bNum) {
+          const d = tNum - bNum;
+          const mult = tNum / bNum;
+          const multStr = d > 0 && mult >= 1.25 && mult < 10 ? ` · ${mult.toFixed(1)}x` : "";
+          cvCandidates.push({
+            yearNum,
+            chip: {
+              kind: "cash_value",
+              label,
+              deltaText: `${d > 0 ? "+" : "-"}${formatCompactRm(d)}${multStr}`,
+              tone: d > 0 ? "positive" : "neutral",
+            },
+          });
+        } else if (!bVal && tVal) {
+          cvCandidates.push({
+            yearNum,
+            chip: {
+              kind: "cash_value",
+              label,
+              deltaText: `+${tVal}`,
+              tone: "positive",
+            },
+          });
+        }
+        return;
+      }
+
+      if (kind === "cost") {
+        if (bNum > 0 && tNum > 0 && tNum !== bNum) {
+          const d = tNum - bNum;
+          const text =
+            d > 0
+              ? `+${formatCompactRm(d)}`
+              : isBm
+                ? `Jimat ${formatCompactRm(d)}`
+                : `Saves ${formatCompactRm(d)}`;
+          costChips.push({
+            kind: "cost",
+            label,
+            deltaText: text,
+            tone: "cost",
+          });
+        } else if (!bVal && tVal) {
+          costChips.push({
+            kind: "cost",
+            label,
+            deltaText: tVal,
+            tone: "cost",
+          });
+        } else if (bVal && !tVal) {
+          costChips.push({
+            kind: "cost",
+            label,
+            deltaText: isBm ? "Tiada" : "RM0",
+            tone: "cost",
+          });
+        }
+      }
+    });
+  }
+
+  // Sort cash value chips newest/highest year first, keep top 1-2 to stay scannable
+  cvCandidates.sort((a, b) => b.yearNum - a.yearNum);
+  const topCv = cvCandidates.slice(0, benefitChips.length >= 2 ? 1 : 2).map((c) => c.chip);
+
+  // Deduplicate by label and cap at 4 chips total: Benefits -> Cash Value -> Cost
+  const seen = new Set<string>();
+  const chips: SpotlightDeltaChip[] = [];
+  for (const c of [...benefitChips.slice(0, 2), ...topCv, ...costChips.slice(0, 1)]) {
+    if (seen.has(c.label)) continue;
+    seen.add(c.label);
+    chips.push(c);
+    if (chips.length >= 4) break;
+  }
+
   return {
-    leftIdx: safeLeft,
-    rightIdx: safeRight,
-    leftLabel: optL.label,
-    rightLabel: optR.label,
-    cheaperIdx,
-    higherIdx,
-    cheaperLabel: cheaperOpt.label,
-    higherLabel: higherOpt.label,
-    monthlyDiffMyr: monthlyDiff,
-    dailyDiffStr,
-    gains: gains.slice(0, 8),
-    giveUps: giveUps.slice(0, 5),
-    sameCount,
+    lang: state.doc_lang ?? "en",
+    targetIdx: safeTarget,
+    baselineIdx: safeBase,
+    targetLabel: noEmDash(targetOpt.label),
+    baselineLabel: noEmDash(baseOpt.label),
+    monthlyMyr: tMonthly,
+    dailyStr,
+    monthlyDiffMyr,
+    dailyDiffStr: dailyDiffAbs,
+    monthlyDeltaLabel,
+    dailyDeltaLabel,
+    chips,
+    sameRowCount,
+    changingRowCount,
   };
 }
 
@@ -331,7 +736,7 @@ export function getObjectionBank(
   const opt = visible.options[heroIdx] || visible.options[0];
   const isBm = state.doc_lang === "bm";
   const isTakaful = state.product_line === "takaful";
-  const payTerm = isTakaful ? (isBm ? "sumbangan" : "contribution") : isBm ? "premium" : "premium";
+  const payTerm = isTakaful ? (isBm ? "sumbangan" : "contribution") : "premium";
   const certTerm = isTakaful ? (isBm ? "sijil" : "certificate") : isBm ? "polisi" : "policy";
   const payoutTerm = isTakaful ? "Hibah Takaful" : isBm ? "Penamaan Langsung" : "Direct Nomination";
   const medText = opt ? extractMedicalText(visible, opt, heroIdx) : "";
@@ -340,176 +745,127 @@ export function getObjectionBank(
   const all: ObjectionQA[] = [
     {
       id: "budget_tight",
-      shortLabel: isBm ? "Bajet Ketat Nanti" : "Budget Gets Tight",
-      question: isBm
-        ? `Bagaimana jika bajet bulanan kami ketat pada masa depan?`
-        : `What if our monthly budget gets tight later?`,
+      shortLabel: isBm ? "Bajet Ketat" : "Budget Tight",
+      question: isBm ? "Kalau bajet ketat nanti macam mana?" : "What if our budget gets tight later?",
       answer: isBm
-        ? `Anda tidak perlu bermula besar. Kita boleh pilih opsyen asas yang selesa hari ini, atau semak semula ${payTerm} serta manfaat ${certTerm} mengikut fasa hidup anda nanti.`
-        : `You do not need to overstretch. We can start with the comfortable option today, and review or adjust your ${certTerm} benefits later as your cashflow changes.`,
+        ? `Kita boleh mula dengan opsyen selesa hari ini, dan semak semula ${certTerm} bila aliran tunai berubah.`
+        : `Start with a comfortable tier today. Your ${certTerm} can be reviewed later if cashflow shifts.`,
     },
     {
       id: "company_medical",
-      shortLabel: isBm ? "Kad Syarikat" : "Company Medical Card",
-      question: isBm
-        ? "Saya sudah ada kad perubatan syarikat - perlu ke pelan sendiri?"
-        : "I already have a company medical card - do I still need a personal plan?",
+      shortLabel: isBm ? "Kad Syarikat" : "Company Card",
+      question: isBm ? "Dah ada kad syarikat - perlu sendiri?" : "We have a company card - why add one?",
       answer: isBm
-        ? "Faedah syarikat biasanya berhenti apabila bertukar kerja atau bersara, dan had tahunannya terhad. Pelan peribadi mengunci kelayakan kesihatan anda hari ini supaya keluarga tetap dilindungi."
-        : "Company benefits usually end if you change jobs or retire, and often carry lower annual limits. A personal plan locks in your health eligibility today so your protection stays with you.",
+        ? "Faedah syarikat tamat bila tukar kerja atau bersara. Pelan sendiri mengunci kelayakan kesihatan anda hari ini."
+        : "Company cover stops when you switch jobs or retire. A personal plan locks in health eligibility now.",
     },
     {
       id: "medical_enough",
-      shortLabel: isBm ? "Had Hospital Swasta" : "Private Hospital Limit",
-      question: isBm
-        ? "Adakah had perubatan ini cukup untuk bil hospital swasta sekarang?"
-        : "Is this medical limit really enough for private hospital bills?",
+      shortLabel: isBm ? "Had Hospital" : "Hospital Limit",
+      question: isBm ? "Cukup ke had untuk hospital swasta?" : "Is this enough for private hospital bills?",
       answer: medText
         ? isBm
-          ? `Pelan ini menyediakan had tahunan ${medText} untuk menampung kos rawatan hospital swasta yang semakin meningkat tanpa menghabiskan simpanan keluarga.`
-          : `This plan carries an annual limit of ${medText}, structured to absorb rising Malaysian private hospital bills without draining your household savings.`
+          ? `Had tahunan ${medText} membantu tampung bil hospital swasta tanpa korek simpanan.`
+          : `${medText} annual limit is sized to absorb rising private hospital bills without draining savings.`
         : isBm
-          ? "Pelan ini fokus kepada pampasan tunai terus kepada keluarga atau semasa sakit kritikal. Jika perlukan kad perubatan, kita boleh padankan rider hospital secara berasingan."
-          : "This quote focuses on lump-sum cash protection for income or family bills. If you also need a hospital card, we can pair a medical rider separately.",
+          ? "Pelan ini fokus pada tunai pampasan (Hibah / Nilai Tunai). Kad perubatan boleh dipadan berasingan."
+          : "This quote focuses on cash payout protection. A medical card can be paired separately if needed.",
     },
     {
       id: "still_young",
-      shortLabel: isBm ? "Tunggu Tahun Depan" : "Wait Until Later",
-      question: isBm
-        ? "Saya masih muda dan sihat - boleh tunggu setahun dua lagi?"
-        : "I am still young and healthy - can we wait a year or two?",
+      shortLabel: isBm ? "Tunggu Dulu" : "Wait Until Later",
+      question: isBm ? "Masih sihat - boleh tunggu tahun depan?" : "Still healthy - can we wait a year?",
       answer: isBm
-        ? `Kadar ${payTerm} dikira ikut umur hari jadi berikutnya, dan lebih penting lagi: kita memohon dengan tahap kesihatan, bukan sekadar wang. Bermula awal mengunci kadar lebih rendah.`
-        : `Rates increase with age next birthday, and more importantly: we qualify with our health, not just our wallet. Starting while healthy locks in lower ${payTerm}s.`,
+        ? `Kadar ${payTerm} naik ikut umur, dan kita memohon dengan kesihatan hari ini, bukan sekadar bajet.`
+        : `Rates rise with age next birthday, and we qualify with today's health, not just our wallet.`,
     },
     {
       id: "cash_value",
-      shortLabel: isBm ? "Nilai Tunai Dijamin?" : "Cash Value Guaranteed?",
-      question: isBm
-        ? "Adakah unjuran nilai tunai dalam jadual ini dijamin?"
-        : "Is the projected cash value shown in the table guaranteed?",
+      shortLabel: isBm ? "Nilai Tunai?" : "Cash Value?",
+      question: isBm ? "Adakah nilai tunai ini dijamin?" : "Is the projected cash value guaranteed?",
       answer: isBm
-        ? "Jawapan jujur: Tidak. Nilai tunai pelan berkaitan pelaburan (ILTP/ILP) adalah unjuran ilustrasi dan tidak dijamin. Tujuan utama pelan ini ialah perlindungan segera jika perkara tidak dijangka berlaku."
-        : "Honest answer: No. Projected investment-linked cash values are illustrative and non-guaranteed. The core job of this plan is immediate protection when life interrupts.",
+        ? "Tidak. Nilai tunai ILTP/ILP adalah unjuran ilustrasi tidak dijamin. Fokus utama ialah perlindungan segera."
+        : "No. Investment-linked cash values are illustrative and non-guaranteed. Core value is immediate protection.",
     },
     {
       id: "claim_speed",
-      shortLabel: isBm ? "Kelajuan Pampasan" : "Family Payout Speed",
-      question: isBm
-        ? "Jika berlaku kematian, adakah duit pampasan akan beku?"
-        : "If something happens to me, will the payout get stuck in estate probate?",
+      shortLabel: isBm ? "Pampasan Beku?" : "Payout Speed",
+      question: isBm ? "Adakah duit pampasan akan beku?" : "Will the payout get frozen in estate probate?",
       answer: isTakaful
         ? isBm
-          ? `Dengan penamaan ${payoutTerm}, pampasan dibayar terus kepada penerima dinamakan tanpa melalui proses Faraid atau pembekuan harta pusaka yang panjang.`
-          : `With ${payoutTerm}, the payout goes directly to your named beneficiary outside Faraid distribution and lengthy estate freezes, so family bills stay paid.`
+          ? `Dengan ${payoutTerm}, pampasan dibayar terus kepada penerima dinamakan tanpa melalui beku Faraid.`
+          : `With ${payoutTerm}, proceeds pay directly to your named beneficiary outside Faraid estate freezes.`
         : isBm
-          ? `Dengan ${payoutTerm} (Akta Perkhidmatan Kewangan), pampasan polisi dibayar terus kepada penama tanpa menunggu proses surat kuasa pusaka yang panjang.`
-          : `With ${payoutTerm} under the Financial Services Act, policy proceeds are paid directly to your named beneficiary without waiting for lengthy probate.`,
+          ? `Dengan ${payoutTerm}, pampasan dibayar terus kepada penama tanpa menunggu proses pusaka panjang.`
+          : `With ${payoutTerm}, proceeds pay directly to your nominee without waiting for lengthy probate.`,
     },
   ];
 
-  // Smart auto-pick top 3 based on the actual plan concepts
-  const defaults: ObjectionId[] = [];
-  if (concepts.includes("medical")) {
-    defaults.push("company_medical", "medical_enough", "budget_tight");
-  } else if (concepts.includes("savings_edu")) {
-    defaults.push("cash_value", "budget_tight", "claim_speed");
-  } else {
-    defaults.push("budget_tight", "claim_speed", "cash_value");
-  }
+  // Auto-pick strictly TOP 2 most relevant spouse objections (low cognitive load)
+  const defaults: ObjectionId[] = concepts.includes("medical")
+    ? ["company_medical", "budget_tight"]
+    : concepts.includes("savings_edu")
+      ? ["cash_value", "budget_tight"]
+      : ["budget_tight", "claim_speed"];
 
   return { all, defaults };
 }
 
-function buildPriorityFlowchart(
+function buildCompactPriorityStrip(
   state: ProposalState,
   concepts: TakafulConceptId[],
   dailyMyr: string,
-): { title: string; subtitle: string; steps: PriorityFlowStep[] } {
+): { title: string; steps: PriorityFlowStep[] } {
   const isBm = state.doc_lang === "bm";
   const hasMedical = concepts.includes("medical");
   const hasCi = concepts.includes("income_ci");
   const hasLegacy = concepts.includes("legacy_wealth") || concepts.includes("family_hibah");
-  const hasSavings = concepts.includes("savings_edu");
 
-  const title = isBm
-    ? "Semakan Keutamaan 3 Langkah (Jika Bajet Rasa Ketat)"
-    : "3-Step Priority Check (When Budget Feels Tight)";
-  const subtitle = isBm
-    ? "Jangan teka - semak apa yang sudah dilindungi hari ini supaya kita mula dengan yang paling penting dahulu."
-    : "No pressure to buy everything - check what is already covered today so you protect the biggest gap first.";
+  const title = isBm ? "SEMAKAN KEUTAMAAN 3 LANGKAH" : "3-STEP PRIORITY CHECK";
 
   const step1: PriorityFlowStep = hasMedical
     ? {
         stepNum: 1,
-        tag: isBm ? "BIL HOSPITAL" : "HOSPITAL SHOCK",
-        question: isBm
-          ? "Jika bil hospital swasta RM50,000 datang bulan ini, cukupkah simpanan tunai tanpa meminjam?"
-          : "If a sudden RM50,000 hospital bill arrives this month, can cash savings absorb it without debt?",
-        ifNo: isBm ? "Keutamaan #1: Kunci perisai hospital dahulu." : "Priority #1: Lock medical shield first.",
-        ifYes: isBm ? "Bagus - terus ke Langkah 2." : "Great - move to Step 2.",
+        tag: isBm ? "HOSPITAL" : "HOSPITAL",
+        question: isBm ? "Simpanan cukup untuk bil RM50k?" : "Can savings absorb a RM50k bill?",
+        actionCue: isBm ? "Tidak -> Kunci perisai hospital" : "No -> Lock medical first",
       }
     : {
         stepNum: 1,
         tag: isBm ? "BIL KELUARGA" : "FAMILY BILLS",
-        question: isBm
-          ? "Jika gaji terhenti esok, berapa bulan keluarga boleh bayar rumah, kereta & belanja harian?"
-          : "If your income stops tomorrow, how many months can your household pay rent, loans, and groceries?",
-        ifNo: isBm ? "Keutamaan #1: Bina dana kecemasan keluarga dahulu." : "Priority #1: Lock family cash cushion first.",
-        ifYes: isBm ? "Bagus - terus ke Langkah 2." : "Great - move to Step 2.",
+        question: isBm ? "Keluarga bertahan 6 bulan tanpa gaji?" : "Can family cover 6 mo without income?",
+        actionCue: isBm ? "Tidak -> Kunci dana tunai" : "No -> Lock cash cushion",
       };
 
   const step2: PriorityFlowStep = hasCi
     ? {
         stepNum: 2,
-        tag: isBm ? "SAKIT KRITIKAL" : "INCOME RECOVERY",
-        question: isBm
-          ? "Jika didiagnosis sakit kritikal dan perlu rehat 12 bulan, siapa ganti gaji bulanan?"
-          : "If diagnosed with a critical illness and needing 12 months off work, what replaces your monthly paycheck?",
-        ifNo: isBm ? "Keutamaan #2: Lindungi pendapatan pemulihan." : "Priority #2: Protect recovery income.",
-        ifYes: isBm ? "Stabil - terus ke Langkah 3." : "Covered - move to Step 3.",
+        tag: isBm ? "PENDAPATAN" : "RECOVERY",
+        question: isBm ? "Ada ganti gaji 12 bulan jika CI?" : "12 mo paycheck backup if CI hits?",
+        actionCue: isBm ? "Tidak -> Tambah pelan CI" : "No -> Protect income",
       }
     : hasLegacy
       ? {
           stepNum: 2,
-          tag: isBm ? "HUTANG & WARISAN" : "DEBT & LEGACY",
-          question: isBm
-            ? "Jika berlaku perkara tidak dijangka, adakah hutang selesai dan keluarga ada tunai segera?"
-            : "If the unexpected happens, are loans cleared and does your family have immediate liquid cash?",
-          ifNo: isBm ? "Keutamaan #2: Kunci perlindungan warisan/hutang." : "Priority #2: Lock debt & legacy shield.",
-          ifYes: isBm ? "Stabil - terus ke Langkah 3." : "Covered - move to Step 3.",
+          tag: isBm ? "WARISAN / HUTANG" : "DEBT & LEGACY",
+          question: isBm ? "Hutang selesai & tunai segera tersedia?" : "Loans cleared & fast family cash?",
+          actionCue: isBm ? "Tidak -> Kunci Hibah/perlindungan" : "No -> Lock legacy shield",
         }
       : {
           stepNum: 2,
-          tag: isBm ? "MATLAMAT MASA DEPAN" : "FUTURE MILESTONE",
-          question: isBm
-            ? "Adakah tabung pendidikan anak atau persaraan sedang berkembang secara konsisten?"
-            : "Is your child's education or retirement fund growing steadily without getting raided?",
-          ifNo: isBm ? "Keutamaan #2: Asingkan tabung matlamat tetap." : "Priority #2: Ring-fence a dedicated fund.",
-          ifYes: isBm ? "Stabil - terus ke Langkah 3." : "On track - move to Step 3.",
+          tag: isBm ? "MATLAMAT" : "MILESTONE",
+          question: isBm ? "Tabung pendidikan / persaraan terkawal?" : "Education / retirement fund ring-fenced?",
+          actionCue: isBm ? "Tidak -> Asingkan simpanan" : "No -> Ring-fence a fund",
         };
 
   const step3: PriorityFlowStep = {
     stepNum: 3,
-    tag: hasSavings
-      ? isBm
-        ? "MULA IKUT MAMPU"
-        : "START COMFORTABLY"
-      : isBm
-        ? "BAJET HARI INI"
-        : "TODAY'S BUDGET",
-    question: isBm
-      ? `Bolehkah ketepikan sekitar RM${dailyMyr}/hari (harga makan tengah hari) untuk tutup jurang utama dahulu?`
-      : `Can your household set aside ~RM${dailyMyr}/day (about a weekday meal) to close the #1 gap first?`,
-    ifNo: isBm
-      ? "Tiada masalah - pilih opsyen asas lebih kecil dahulu, jangan tunggu sehingga tidak layak."
-      : "No problem - start with a smaller core tier today rather than waiting until health changes.",
-    ifYes: isBm
-      ? "Sedia untuk mula dengan pelan yang selesa hari ini."
-      : "Ready to lock in a comfortable shield today.",
+    tag: isBm ? "BAJET" : "BUDGET",
+    question: isBm ? `Selesa RM${dailyMyr}/hari sekarang?` : `Comfortable at ~RM${dailyMyr}/day?`,
+    actionCue: isBm ? "Tidak -> Mula opsyen asas" : "No -> Start smaller tier",
   };
 
-  return { title, subtitle, steps: [step1, step2, step3] };
+  return { title, steps: [step1, step2, step3] };
 }
 
 export function buildDecisionBrief(
@@ -535,112 +891,61 @@ export function buildDecisionBrief(
 
   const concepts = detectPlanConcepts(visible, heroIdx);
   const badgeMap: Record<TakafulConceptId, { en: string; bm: string }> = {
-    medical: { en: "Medical Shield", bm: "Perisai Perubatan" },
-    income_ci: { en: "Income & CI Protection", bm: "Perlindungan Pendapatan & CI" },
-    family_hibah: { en: isTakaful ? "Family Hibah" : "Family Protection", bm: isTakaful ? "Hibah Keluarga" : "Perlindungan Keluarga" },
-    legacy_wealth: { en: isTakaful ? "Wealth & Legacy Hibah" : "Wealth & Legacy", bm: isTakaful ? "Warisan & Hibah" : "Warisan & Harta" },
-    savings_edu: { en: "Long-Term Cash Value", bm: "Nilai Tunai Jangka Panjang" },
+    medical: { en: "Medical", bm: "Perubatan" },
+    income_ci: { en: "Income / CI", bm: "Pendapatan / CI" },
+    family_hibah: { en: isTakaful ? "Family Hibah" : "Family Cover", bm: isTakaful ? "Hibah Keluarga" : "Perlindungan" },
+    legacy_wealth: { en: isTakaful ? "Legacy Hibah" : "Legacy", bm: isTakaful ? "Warisan Hibah" : "Warisan" },
+    savings_edu: { en: "Cash Value", bm: "Nilai Tunai" },
   };
   const conceptBadges = concepts.map((c) => (isBm ? badgeMap[c].bm : badgeMap[c].en));
 
-  const medText = hero ? extractMedicalText(visible, hero, heroIdx) : "";
-  const rbText = hero ? extractRoomBoard(visible, heroIdx) : "";
-  const ciText = hero ? extractCiText(visible, hero, heroIdx) : "";
-  const earlyCiText = extractEarlyCiText(visible, heroIdx);
-  const waiverText = extractWaiverText(visible, heroIdx);
-  const deathText = hero ? extractDeathText(visible, hero, heroIdx) : "";
-
-  const payWordEn = isTakaful ? "contribution" : "premium";
-  const payWordBm = isTakaful ? "sumbangan" : "premium";
-
-  const outcomes: LifeOutcomeCard[] = [
-    {
-      id: "hospital",
-      kicker: isBm ? "SITUASI 1 · HOSPITAL" : "SCENARIO 1 · HOSPITALIZED",
-      title: isBm ? "Jika Dimasukkan ke Hospital" : "If Hospitalized",
-      headline: medText || (isBm ? "Tiada Rider Hospital dalam Pelan Ini" : "Not Included in This Quote"),
-      detail: medText
-        ? isBm
-          ? `Had tahunan ${medText}${rbText ? ` · Bilik ${rbText}` : ""} membantu bayar bil hospital swasta tanpa korek simpanan.`
-          : `Annual limit ${medText}${rbText ? ` · Room & Board ${rbText}` : ""} absorbs private hospital bills so savings stay intact.`
-        : isBm
-          ? "Pelan ini fokus pada pampasan tunai (Hibah / CI). Boleh ditambah kad perubatan jika diperlukan."
-          : "This quote focuses on cash lump-sum protection (Income / Family). A medical rider can be paired separately if needed.",
-      isCovered: Boolean(medText),
-    },
-    {
-      id: "ci",
-      kicker: isBm ? "SITUASI 2 · SAKIT KRITIKAL" : "SCENARIO 2 · CRITICAL ILLNESS",
-      title: isBm ? "Jika Didiagnosis Sakit Kritikal" : "If Diagnosed Critical Illness",
-      headline: ciText || (isBm ? "Tiada Rider CI dalam Pelan Ini" : "No Separate CI Rider"),
-      detail: ciText
-        ? isBm
-          ? `Tunai sekaligus ${ciText}${earlyCiText ? ` (Termasuk CI Awal: ${earlyCiText})` : ""}${waiverText && isIncludedVal(waiverText) ? ` · ${payWordBm} masa depan dikecualikan.` : " untuk ganti gaji semasa pemulihan."}`
-          : `${ciText} lump sum${earlyCiText ? ` (Early CI: ${earlyCiText})` : ""}${waiverText && isIncludedVal(waiverText) ? ` · Future ${payWordEn}s waived.` : " to replace income while you recover."}`
-        : isBm
-          ? "Fokus pelan ini adalah perlindungan asas / perubatan. Rider sakit kritikal boleh ditambah untuk ganti gaji."
-          : "This quote focuses on base protection / medical. A CI rider can be added if you want cash for recovery time off work.",
-      isCovered: Boolean(ciText),
-    },
-    {
-      id: "family",
-      kicker: isBm ? "SITUASI 3 · KELUARGA / TPD" : "SCENARIO 3 · GONE TOO SOON / TPD",
-      title: isBm ? "Jika Tiada Lagi / Hilang Upaya Kekal" : "If Gone Too Soon / TPD",
-      headline: deathText || (isBm ? "Rujuk Jadual Manfaat" : "See Matrix Breakdown"),
-      detail: isTakaful
-        ? isBm
-          ? `Pampasan ${deathText || "asas"} dibayar terus melalui Hibah Takaful untuk bantu keluarga bayar komitmen & sara hidup.`
-          : `${deathText || "Base"} paid directly via Hibah Takaful (outside Faraid freeze) so your family can clear debts and keep daily life running.`
-        : isBm
-          ? `Pampasan ${deathText || "asas"} dibayar terus melalui Penamaan Langsung kepada keluarga untuk komitmen dan sara hidup.`
-          : `${deathText || "Base"} paid directly via Direct Nomination so your family can settle commitments without waiting for probate.`,
-      isCovered: Boolean(deathText),
-    },
-  ];
-
-  // Runner-up comparison for "Why This Option"
-  let runnerUpGap: OptionGapComparison | null = null;
-  if (visible.options.length >= 2) {
-    const compareIdx = heroIdx > 0 ? heroIdx - 1 : 1;
-    runnerUpGap = buildOptionGapComparison(visible, compareIdx, heroIdx);
-  }
-
-  const flowchart = buildPriorityFlowchart(visible, concepts, dailyMyr);
+  const strengths = buildPlanStrengths(visible, heroIdx);
+  const flowchart = buildCompactPriorityStrip(visible, concepts, dailyMyr);
   const bank = getObjectionBank(visible, heroIdx);
   const chosenIds =
     selectedObjectionIds && selectedObjectionIds.length > 0 ? selectedObjectionIds : bank.defaults;
   const selectedObjections = chosenIds
     .map((id) => bank.all.find((o) => o.id === id))
     .filter((o): o is ObjectionQA => Boolean(o))
-    .slice(0, 3);
+    .slice(0, 2);
 
-  const disclaimer = isBm
-    ? `Ilustrasi pendidikan oleh ${state.advisor_name || "Perunding Icon Legacy"} (${terms.operator}). Manfaat sebenar tertakluk kepada pengunderaitan & PDS rasmi. Nilai tunai ILTP/ILP tidak dijamin.`
-    : `Educational illustration prepared by ${state.advisor_name || "Icon Legacy Advisor"} (${terms.operator}). Actual benefits depend on underwriting & official PDS. Projected ILTP/ILP cash values are non-guaranteed.`;
+  const advisorShort = noEmDash(state.advisor_name || (isBm ? "Perunding" : "Advisor"));
+  const optLabels = visible.options
+    .slice(0, 3)
+    .map((o) => noEmDash(o.label).split(" - ")[0].trim())
+    .join(" / ");
+  const nextStepPrompt = isBm
+    ? `Balas ${optLabels || "pilihan anda"} atau hantar 1 soalan kepada ${advisorShort} sebelum membuat keputusan.`
+    : `Reply ${optLabels || "your preferred option"}, or send ${advisorShort} 1 question before deciding.`;
+
+  const disclaimer = noEmDash(
+    isBm
+      ? `Ilustrasi oleh ${advisorShort} (${terms.operator}). Tertakluk pengunderaitan & PDS rasmi. Nilai tunai ILTP/ILP tidak dijamin.`
+      : `Illustration by ${advisorShort} (${terms.operator}). Subject to underwriting & official PDS. Projected ILTP/ILP cash values are non-guaranteed.`,
+  );
 
   return {
     lang: state.doc_lang ?? "en",
     productLine: state.product_line,
-    clientName: state.client_name || (isBm ? "Pelanggan" : "Client"),
+    clientName: noEmDash(state.client_name || (isBm ? "Pelanggan" : "Client")),
     clientAge: state.age ?? "",
-    advisorName: state.advisor_name || "Icon Legacy Advisor",
-    agencyPhone: state.agency_phone || "",
-    planName: hero?.plan_name || state.plan_name || "Great Eastern Plan",
+    advisorName: advisorShort,
+    agencyPhone: noEmDash(state.agency_phone || ""),
+    planName: noEmDash(hero?.plan_name || state.plan_name || "Great Eastern Plan"),
     heroIdx,
-    heroLabel: hero?.label || "Option 1",
+    heroLabel: noEmDash(hero?.label || "Option 1"),
     monthlyMyr,
     annualMyr,
     dailyMyr,
     concepts,
     conceptBadges,
-    outcomes,
+    strengths,
     flowchartTitle: flowchart.title,
-    flowchartSubtitle: flowchart.subtitle,
     flowchartSteps: flowchart.steps,
-    runnerUpGap,
     allObjections: bank.all,
     defaultObjectionIds: bank.defaults,
     selectedObjections,
+    nextStepPrompt,
     disclaimer,
   };
 }

@@ -1,6 +1,6 @@
 import {
   buildDecisionBrief,
-  buildOptionGapComparison,
+  buildSpotlightDelta,
   type DecisionBriefData,
   type ObjectionId,
 } from "./decision-brief";
@@ -16,6 +16,61 @@ function esc(v: unknown): string {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * Renders the compact, low-text Floating Spotlight Card content
+ * (shared identically between Live Preview and Present Mode).
+ * Preserves "Est. RMX.XX/day" (or BM "Anggaran RMX.XX/hari") for Playwright & UX clarity.
+ */
+export function buildSpotlightChipsHtml(
+  state: ProposalState,
+  targetIdx: number,
+  baselineIdx: number,
+): string {
+  const delta = buildSpotlightDelta(state, targetIdx, baselineIdx);
+  if (!delta) return "";
+  const isBm = delta.lang === "bm";
+  const visible = visibleProposal(state);
+  const hasMultiple = visible.options.length >= 2;
+  const estText = isBm
+    ? `${esc(delta.targetLabel)} · Anggaran RM${esc(delta.dailyStr)}/hari`
+    : `${esc(delta.targetLabel)} · Est. RM${esc(delta.dailyStr)}/day`;
+
+  const baselineOptions = hasMultiple
+    ? visible.options
+        .map((o, idx) => ({ o, idx }))
+        .filter(({ idx }) => idx !== delta.targetIdx)
+    : [];
+
+  const compareSelectHtml =
+    hasMultiple && baselineOptions.length > 0
+      ? `<button type="button" class="sp-vs-pill" data-spotlight-cycle="1" title="${isBm ? "Tukar opsyen perbandingan" : "Cycle comparison baseline"}">vs ${esc(delta.baselineLabel.split(" - ")[0].trim())} &#8644;</button>`
+      : "";
+
+  const priceChipHtml =
+    hasMultiple && delta.monthlyDiffMyr !== 0
+      ? `<span class="sp-delta-chip is-cost">${esc(delta.monthlyDeltaLabel)}</span>`
+      : "";
+
+  const chipsHtml = delta.chips
+    .slice(0, priceChipHtml ? 3 : 4)
+    .map(
+      (c) =>
+        `<span class="sp-delta-chip is-${c.kind === "cost" ? "cost" : c.tone}">${esc(c.label)}: <strong>${esc(c.deltaText)}</strong></span>`,
+    )
+    .join("");
+
+  return `<div class="sp-spot-main">
+    <span class="sp-spot-title">${estText}</span>
+    ${compareSelectHtml}
+    ${hasMultiple ? `<div class="sp-spot-chips">${priceChipHtml}${chipsHtml}</div>` : ""}
+  </div>`;
+}
+
+/**
+ * Airy, 4-block BLUF 1-Page Spouse Decision Sheet (reads in ~20s on WhatsApp).
+ * Blocks: (1) BLUF Header + RM/day, (2) Top 3 Actual Plan Strengths,
+ * (3) 2 Tailored Spouse Q&As, (4) Clear Next Step + Honest Footer.
+ */
 export function buildSpouseSheetHtml(
   state: ProposalState,
   heroIdx?: number,
@@ -23,31 +78,13 @@ export function buildSpouseSheetHtml(
 ): string {
   const brief: DecisionBriefData = buildDecisionBrief(state, heroIdx, selectedObjectionIds);
   const isBm = brief.lang === "bm";
-  const gap = brief.runnerUpGap;
-  const whyLine = gap
-    ? gap.higherIdx === brief.heroIdx
-      ? isBm
-        ? `Berbanding ${gap.cheaperLabel}, tambahan RM${gap.monthlyDiffMyr.toFixed(2)}/bln (~RM${gap.dailyDiffStr}/hari) membuka: ${gap.gains
-            .slice(0, 2)
-            .map((g) => g.label)
-            .join(" + ")}.`
-        : `Compared to ${gap.cheaperLabel}, an extra RM${gap.monthlyDiffMyr.toFixed(2)}/mo (~RM${gap.dailyDiffStr}/day) unlocks: ${gap.gains
-            .slice(0, 2)
-            .map((g) => g.label)
-            .join(" + ")}.`
-      : isBm
-        ? `Pilihan bajet paling selesa - jimat RM${gap.monthlyDiffMyr.toFixed(2)}/bln berbanding ${gap.higherLabel} sambil mengunci perlindungan teras.`
-        : `Most comfortable starting tier - saves RM${gap.monthlyDiffMyr.toFixed(2)}/mo vs ${gap.higherLabel} while locking core protection.`
-    : isBm
-      ? `Direka khas untuk ${brief.clientName} supaya perlindungan utama terkunci pada komitmen harian yang selesa.`
-      : `Structured for ${brief.clientName} to lock core family protection at a comfortable daily commitment.`;
 
   return `<article class="spouse-sheet" lang="${isBm ? "ms" : "en"}">
-    <!-- BLOCK 1: HEADER -->
+    <!-- BLOCK 1: BLUF HEADER -->
     <header class="sp-header">
       <div class="sp-head-left">
-        <div class="sp-kicker">ICON LEGACY · ${isBm ? "RINGKASAN KEPUTUSAN 1-HALAMAN" : "1-PAGE FAMILY DECISION SHEET"}</div>
-        <h2 class="sp-title">${esc(brief.clientName)}${brief.clientAge ? ` (${isBm ? "Umur" : "Age"} ${esc(brief.clientAge)})` : ""} · ${esc(brief.planName)}</h2>
+        <div class="sp-kicker">ICON LEGACY · ${isBm ? "RINGKASAN 1-HALAMAN" : "1-PAGE FAMILY SUMMARY"}</div>
+        <h2 class="sp-title">${esc(brief.clientName)}${brief.clientAge ? ` (${brief.clientAge})` : ""} · ${esc(brief.planName)}</h2>
         <div class="sp-badges">
           <span class="sp-badge-opt">${esc(brief.heroLabel)}</span>
           ${brief.conceptBadges.map((b) => `<span class="sp-badge-concept">${esc(b)}</span>`).join("")}
@@ -55,59 +92,32 @@ export function buildSpouseSheetHtml(
       </div>
       <div class="sp-head-price">
         <span class="sp-price-kicker">${isBm ? "ANGGARAN HARIAN" : "DAILY ESTIMATE"}</span>
-        <strong class="sp-price-daily">RM ${esc(brief.dailyMyr)}<span>/${isBm ? "hari" : "day"}</span></strong>
+        <strong class="sp-price-daily">RM${esc(brief.dailyMyr)}<span>/${isBm ? "hari" : "day"}</span></strong>
         <span class="sp-price-mo">${esc(fmtRm(brief.monthlyMyr))}/${isBm ? "bln" : "mo"}</span>
       </div>
     </header>
 
-    <!-- BLOCK 2: 3 REAL-LIFE OUTCOMES -->
+    <!-- BLOCK 2: TOP 3 ACTUAL PLAN STRENGTHS -->
     <section class="sp-section">
-      <div class="sp-sec-label">${isBm ? "1. APA YANG PELAN INI BUAT DALAM 3 SITUASI SEBENAR" : "1. WHAT THIS PLAN DOES IN 3 REAL-LIFE SITUATIONS"}</div>
-      <div class="sp-outcomes-grid">
-        ${brief.outcomes
+      <div class="sp-sec-label">${isBm ? "APA YANG PELAN INI LINDUNGI" : "WHAT THIS PLAN ACTUALLY PROTECTS"}</div>
+      <div class="sp-outcomes-grid sp-cols-${Math.max(1, brief.strengths.length)}">
+        ${brief.strengths
           .map(
-            (o) => `<div class="sp-outcome-card ${o.isCovered ? "is-covered" : "is-muted"}">
-              <span class="sp-o-kicker">${esc(o.kicker)}</span>
-              <h3 class="sp-o-title">${esc(o.title)}</h3>
-              <strong class="sp-o-val">${esc(o.headline)}</strong>
-              <p class="sp-o-detail">${esc(o.detail)}</p>
+            (s) => `<div class="sp-outcome-card is-covered">
+              <span class="sp-o-kicker">${esc(s.kicker)}</span>
+              <h3 class="sp-o-title">${esc(s.title)}</h3>
+              <strong class="sp-o-val">${esc(s.headline)}</strong>
+              <p class="sp-o-detail">${esc(s.oneLiner)}</p>
             </div>`,
           )
           .join("")}
       </div>
     </section>
 
-    <!-- BLOCK 3: WHY THIS OPTION -->
-    <section class="sp-why-strip">
-      <strong>${isBm ? "Kenapa Pilihan Ini:" : "Why This Option:"}</strong>
-      <span>${esc(whyLine)}</span>
-    </section>
-
-    <!-- BLOCK 4: 3-STEP PRIORITY FLOWCHART -->
+    <!-- BLOCK 3: 2 TAILORED SPOUSE Q&AS -->
     <section class="sp-section">
-      <div class="sp-sec-label">${isBm ? "2. SEMAKAN KEUTAMAAN 3 LANGKAH (BAJET & KEPERLUAN)" : "2. 3-STEP PRIORITY CHECK (BUDGET & NEED)"}</div>
-      <div class="sp-flow-grid">
-        ${brief.flowchartSteps
-          .map(
-            (s) => `<div class="sp-flow-step">
-              <div class="sp-flow-head">
-                <span class="sp-flow-num">${s.stepNum}</span>
-                <span class="sp-flow-tag">${esc(s.tag)}</span>
-              </div>
-              <p class="sp-flow-q">${esc(s.question)}</p>
-              <div class="sp-flow-branches">
-                <span class="sp-b-no"><strong>${isBm ? "Jika Tidak:" : "If No:"}</strong> ${esc(s.ifNo)}</span>
-              </div>
-            </div>`,
-          )
-          .join("")}
-      </div>
-    </section>
-
-    <!-- BLOCK 5: 3 QUESTIONS YOUR SPOUSE MIGHT ASK + COMPLIANCE FOOTER -->
-    <section class="sp-section">
-      <div class="sp-sec-label">${isBm ? "3. TIGA SOALAN YANG PASANGAN ANDA MUNGKIN TANYA" : "3. THREE QUESTIONS YOUR SPOUSE MIGHT ASK"}</div>
-      <div class="sp-qa-grid">
+      <div class="sp-sec-label">${isBm ? "2 SOALAN YANG PASANGAN MUNGKIN TANYA" : "2 QUESTIONS YOUR SPOUSE MIGHT ASK"}</div>
+      <div class="sp-qa-grid sp-qa-two">
         ${brief.selectedObjections
           .map(
             (qa) => `<div class="sp-qa-item">
@@ -119,11 +129,16 @@ export function buildSpouseSheetHtml(
       </div>
     </section>
 
+    <!-- BLOCK 4: EXPLICIT NEXT STEP + COMPLIANCE FOOTER -->
     <footer class="sp-footer">
-      <div class="sp-foot-advisor">
-        <strong>${esc(brief.advisorName)}</strong>${brief.agencyPhone ? ` · ${esc(brief.agencyPhone)}` : ""}
+      <div class="sp-next-step">
+        <strong>${isBm ? "Langkah Seterusnya:" : "Next Step:"}</strong>
+        <span>${esc(brief.nextStepPrompt)}</span>
       </div>
-      <p class="sp-foot-disc">${esc(brief.disclaimer)}</p>
+      <div class="sp-foot-meta">
+        <strong>${esc(brief.advisorName)}${brief.agencyPhone ? ` · ${esc(brief.agencyPhone)}` : ""}</strong>
+        <p class="sp-foot-disc">${esc(brief.disclaimer)}</p>
+      </div>
     </footer>
   </article>`;
 }
@@ -175,11 +190,15 @@ export function exportSpouseSheetPdf(
 
 export interface LifeBriefCallbacks {
   onSelectHero: (idx: number) => void;
-  onOpenDiff: () => void;
   onOpenSpouse: () => void;
   onBackToMatrix: () => void;
+  compactMode?: boolean;
 }
 
+/**
+ * Compact BLUF Life Brief (4-7 cognitive chunks max, fits cleanly on screen).
+ * Shared by both Live Preview and Present Mode.
+ */
 export function renderLifeBriefView(
   host: HTMLElement,
   state: ProposalState,
@@ -191,41 +210,49 @@ export function renderLifeBriefView(
   const isBm = brief.lang === "bm";
   const hasMultiple = visible.options.length >= 2;
 
-  host.innerHTML = `<div class="lb-shell">
+  host.innerHTML = `<div class="lb-shell ${callbacks.compactMode ? "is-compact" : ""}">
     <div class="lb-top-bar">
       <div>
-        <div class="lb-kicker">${isBm ? "RINGKASAN SITUASI SEBENAR" : "PLAIN-ENGLISH LIFE BRIEF"} · ${esc(brief.planName)}</div>
-        <h2 class="lb-title">${isBm ? `Apa Yang Pelan Ini Lindungi Untuk ${esc(brief.clientName)}` : `What This Plan Protects for ${esc(brief.clientName)}`}</h2>
+        <div class="lb-kicker">${isBm ? "RINGKASAN BLUF" : "BLUF LIFE BRIEF"} · ${esc(brief.planName)}</div>
+        <h2 class="lb-title">${esc(brief.clientName)} · ${esc(brief.heroLabel)}</h2>
       </div>
-      <div class="lb-price-badge">
-        <strong>RM ${esc(brief.dailyMyr)}<span>/${isBm ? "hari" : "day"}</span></strong>
-        <small>${esc(fmtRm(brief.monthlyMyr))}/${isBm ? "bln" : "mo"}</small>
+      <div class="lb-top-right">
+        <div class="lb-price-badge">
+          <strong>RM${esc(brief.dailyMyr)}<span>/${isBm ? "hari" : "day"}</span></strong>
+          <small>${esc(fmtRm(brief.monthlyMyr))}/${isBm ? "bln" : "mo"}</small>
+        </div>
       </div>
     </div>
 
-    ${
-      hasMultiple
-        ? `<div class="lb-opt-pills" role="group" aria-label="Select Option">
-            ${visible.options
-              .map(
-                (o, i) =>
-                  `<button type="button" class="lb-opt-pill ${i === brief.heroIdx ? "is-active" : ""}" data-lb-opt="${i}">
-                    ${esc(o.label)}${o.recommended ? " ★" : ""} · ${esc(fmtRm(o.monthly_myr))}/${isBm ? "bln" : "mo"}
-                  </button>`,
-              )
-              .join("")}
-          </div>`
-        : ""
-    }
+    <div class="lb-controls-row">
+      ${
+        hasMultiple
+          ? `<div class="lb-opt-pills" role="group" aria-label="Select Option">
+              ${visible.options
+                .map(
+                  (o, i) =>
+                    `<button type="button" class="lb-opt-pill ${i === brief.heroIdx ? "is-active" : ""}" data-lb-opt="${i}">
+                      ${esc(o.label.split(" - ")[0].trim())}${o.recommended ? " ★" : ""} · ${esc(fmtRm(o.monthly_myr))}
+                    </button>`,
+                )
+                .join("")}
+            </div>`
+          : `<div class="lb-concept-chips">${brief.conceptBadges.map((b) => `<span class="lb-concept-chip">${esc(b)}</span>`).join("")}</div>`
+      }
+      <div class="lb-inline-actions">
+        <button type="button" class="lb-act-btn is-amber" data-lb-action="spouse">${isBm ? "Helaian Pasangan" : "Spouse Sheet"}</button>
+        <button type="button" class="lb-act-btn" data-lb-action="matrix">${isBm ? "Matriks" : "Matrix"}</button>
+      </div>
+    </div>
 
-    <div class="lb-outcomes-grid">
-      ${brief.outcomes
+    <div class="lb-outcomes-grid lb-cols-${Math.max(1, brief.strengths.length)}">
+      ${brief.strengths
         .map(
-          (o) => `<article class="lb-card ${o.isCovered ? "is-covered" : "is-muted"}">
-            <span class="lb-card-kicker">${esc(o.kicker)}</span>
-            <h3 class="lb-card-title">${esc(o.title)}</h3>
-            <div class="lb-card-val">${esc(o.headline)}</div>
-            <p class="lb-card-detail">${esc(o.detail)}</p>
+          (s) => `<article class="lb-card is-covered">
+            <span class="lb-card-kicker">${esc(s.kicker)}</span>
+            <h3 class="lb-card-title">${esc(s.title)}</h3>
+            <div class="lb-card-val">${esc(s.headline)}</div>
+            <p class="lb-card-detail">${esc(s.oneLiner)}</p>
           </article>`,
         )
         .join("")}
@@ -233,10 +260,7 @@ export function renderLifeBriefView(
 
     <section class="lb-flow-panel">
       <div class="lb-flow-head">
-        <div>
-          <div class="lb-kicker">${esc(brief.flowchartTitle)}</div>
-          <p class="lb-flow-sub">${esc(brief.flowchartSubtitle)}</p>
-        </div>
+        <span class="lb-kicker">${esc(brief.flowchartTitle)}</span>
         <div class="lb-concept-chips">
           ${brief.conceptBadges.map((b) => `<span class="lb-concept-chip">${esc(b)}</span>`).join("")}
         </div>
@@ -250,115 +274,19 @@ export function renderLifeBriefView(
                 <span class="lb-step-tag">${esc(s.tag)}</span>
               </div>
               <p class="lb-step-q">${esc(s.question)}</p>
-              <div class="lb-step-paths">
-                <div class="lb-path-no"><strong>${isBm ? "Tidak ->" : "No ->"}</strong> ${esc(s.ifNo)}</div>
-                <div class="lb-path-yes"><strong>${isBm ? "Ya ->" : "Yes ->"}</strong> ${esc(s.ifYes)}</div>
-              </div>
+              <div class="lb-step-cue">${esc(s.actionCue)}</div>
             </div>`,
           )
           .join("")}
       </div>
     </section>
-
-    <div class="lb-actions">
-      ${
-        hasMultiple
-          ? `<button type="button" class="ph-btn ph-diff" data-lb-action="diff">${isBm ? "Apa Bezanya?" : "What's Different?"}</button>`
-          : ""
-      }
-      <button type="button" class="ph-btn ph-spouse" data-lb-action="spouse">${isBm ? "Helaian Pasangan (1-Halaman)" : "1-Page Spouse Sheet"}</button>
-      <button type="button" class="ph-btn" data-lb-action="matrix">${isBm ? "Kembali ke Matriks Penuh" : "Back to Full Matrix"}</button>
-    </div>
   </div>`;
 
   host.querySelectorAll<HTMLButtonElement>("[data-lb-opt]").forEach((btn) => {
     btn.addEventListener("click", () => callbacks.onSelectHero(Number(btn.dataset.lbOpt) || 0));
   });
-  host.querySelector<HTMLButtonElement>("[data-lb-action='diff']")?.addEventListener("click", callbacks.onOpenDiff);
   host.querySelector<HTMLButtonElement>("[data-lb-action='spouse']")?.addEventListener("click", callbacks.onOpenSpouse);
   host.querySelector<HTMLButtonElement>("[data-lb-action='matrix']")?.addEventListener("click", callbacks.onBackToMatrix);
-}
-
-export function renderWhatsDifferentModal(
-  backdrop: HTMLElement,
-  state: ProposalState,
-  leftIdx: number,
-  rightIdx: number,
-  onChangePair: (l: number, r: number) => void,
-  onClose: () => void,
-): void {
-  const visible = visibleProposal(state);
-  const isBm = state.doc_lang === "bm";
-  const gap = buildOptionGapComparison(state, leftIdx, rightIdx);
-  if (!gap) {
-    backdrop.classList.add("hidden");
-    return;
-  }
-
-  backdrop.classList.remove("hidden");
-  backdrop.innerHTML = `<div class="pm-card pm-diff-card">
-    <div class="pm-head">
-      <div>
-        <div class="lb-kicker">${isBm ? "PERBANDINGAN JURANG SEBENAR" : "PLAIN-ENGLISH GAP COMPARISON"}</div>
-        <h3 class="pm-title">${isBm ? "Apa Sebenarnya Yang Berbeza?" : "What's Actually Different?"}</h3>
-      </div>
-      <button type="button" class="ph-btn" data-pm-close="1">${isBm ? "Tutup" : "Close"}</button>
-    </div>
-
-    <div class="pm-pair-bar">
-      <select class="pm-select" id="pm-diff-left" aria-label="First option">
-        ${visible.options.map((o, i) => `<option value="${i}" ${i === gap.leftIdx ? "selected" : ""}>${esc(o.label)} (${esc(fmtRm(o.monthly_myr))}/mo)</option>`).join("")}
-      </select>
-      <span class="pm-vs">VS</span>
-      <select class="pm-select" id="pm-diff-right" aria-label="Second option">
-        ${visible.options.map((o, i) => `<option value="${i}" ${i === gap.rightIdx ? "selected" : ""}>${esc(o.label)} (${esc(fmtRm(o.monthly_myr))}/mo)</option>`).join("")}
-      </select>
-    </div>
-
-    <div class="pm-delta-banner">
-      <div>
-        <span class="pm-delta-lbl">${isBm ? `Beza Harga (${gap.higherLabel} vs ${gap.cheaperLabel})` : `Price Difference (${gap.higherLabel} vs ${gap.cheaperLabel})`}</span>
-        <strong class="pm-delta-val">+${esc(fmtRm(gap.monthlyDiffMyr))}/${isBm ? "bln" : "mo"}</strong>
-      </div>
-      <div class="pm-delta-daily">+RM ${esc(gap.dailyDiffStr)}/${isBm ? "hari" : "day"}</div>
-    </div>
-
-    <div class="pm-gap-grid">
-      <section class="pm-gap-box pm-gap-gain">
-        <div class="pm-gap-kicker">${isBm ? `APA YANG ANDA DAPAT (${gap.higherLabel})` : `WHAT YOU GAIN (${gap.higherLabel})`}</div>
-        ${
-          gap.gains.length
-            ? `<ul>${gap.gains.map((g) => `<li><strong>${esc(g.label)}:</strong> ${esc(g.summary)}</li>`).join("")}</ul>`
-            : `<p>${isBm ? "Tiada perbezaan manfaat dikesan dalam matriks." : "No benefit differences detected in the matrix."}</p>`
-        }
-      </section>
-      <section class="pm-gap-box pm-gap-giveup">
-        <div class="pm-gap-kicker">${isBm ? `APA YANG ANDA LEPASKAN (${gap.cheaperLabel})` : `WHAT YOU GIVE UP (${gap.cheaperLabel})`}</div>
-        ${
-          gap.giveUps.length
-            ? `<ul>${gap.giveUps.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>`
-            : `<p>${isBm ? "Kedua-dua pilihan berkongsi struktur manfaat asas yang sama." : "Both options share the same core benefit rows."}</p>`
-        }
-      </section>
-    </div>
-
-    <div class="pm-foot-note">
-      ${
-        isBm
-          ? `${gap.sameCount} baris manfaat yang sama disembunyikan supaya anda fokus pada perbezaan sebenar.`
-          : `${gap.sameCount} identical rows hidden so you can focus only on what changes.`
-      }
-    </div>
-  </div>`;
-
-  backdrop.querySelector<HTMLButtonElement>("[data-pm-close]")?.addEventListener("click", onClose);
-  backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) onClose();
-  });
-  const selL = backdrop.querySelector<HTMLSelectElement>("#pm-diff-left");
-  const selR = backdrop.querySelector<HTMLSelectElement>("#pm-diff-right");
-  selL?.addEventListener("change", () => onChangePair(Number(selL.value), Number(selR?.value ?? gap.rightIdx)));
-  selR?.addEventListener("change", () => onChangePair(Number(selL?.value ?? gap.leftIdx), Number(selR.value)));
 }
 
 export function renderSpouseSheetModal(
@@ -384,11 +312,11 @@ export function renderSpouseSheetModal(
     <div class="pm-head">
       <div>
         <div class="lb-kicker">${isBm ? "PEK PASANGAN · SEDIA WHATSAPP" : "SPOUSE LEAVE-BEHIND · WHATSAPP READY"}</div>
-        <h3 class="pm-title">${isBm ? "Helaian Keputusan 1-Halaman" : "1-Page Spouse Decision Sheet"}</h3>
+        <h3 class="pm-title">${isBm ? "Ringkasan Keputusan 1-Halaman" : "1-Page Spouse Decision Sheet"}</h3>
       </div>
       <div class="pm-head-actions">
-        <button type="button" class="ph-btn ph-spouse" data-sp-export="png">${isBm ? "Muat Turun PNG WhatsApp" : "Download WhatsApp PNG"}</button>
-        <button type="button" class="ph-btn ph-diff" data-sp-export="pdf">${isBm ? "Cetak / PDF 1-Halaman" : "Print / 1-Page PDF"}</button>
+        <button type="button" class="ph-btn ph-spouse" data-sp-export="png">${isBm ? "PNG WhatsApp" : "WhatsApp PNG"}</button>
+        <button type="button" class="ph-btn ph-diff" data-sp-export="pdf">${isBm ? "PDF 1-Halaman" : "1-Page PDF"}</button>
         <button type="button" class="ph-btn" data-pm-close="1">${isBm ? "Tutup" : "Close"}</button>
       </div>
     </div>
@@ -397,7 +325,7 @@ export function renderSpouseSheetModal(
       ${
         visible.options.length > 1
           ? `<div class="pm-ctrl-group">
-              <span class="pm-ctrl-lbl">${isBm ? "Opsyen Pilihan:" : "Featured Option:"}</span>
+              <span class="pm-ctrl-lbl">${isBm ? "Opsyen:" : "Option:"}</span>
               <div class="pm-chip-row">
                 ${visible.options
                   .map(
@@ -410,7 +338,7 @@ export function renderSpouseSheetModal(
           : ""
       }
       <div class="pm-ctrl-group">
-        <span class="pm-ctrl-lbl">${isBm ? "Pilih 3 Soalan Pasangan (Ketik untuk tukar):" : "Pick 3 Spouse Questions (Tap to swap):"}</span>
+        <span class="pm-ctrl-lbl">${isBm ? "Pilih 2 Soalan Pasangan:" : "Pick 2 Spouse Questions:"}</span>
         <div class="pm-chip-row">
           ${brief.allObjections
             .map(
@@ -428,9 +356,9 @@ export function renderSpouseSheetModal(
   </div>`;
 
   backdrop.querySelector<HTMLButtonElement>("[data-pm-close]")?.addEventListener("click", callbacks.onClose);
-  backdrop.addEventListener("click", (e) => {
+  backdrop.onclick = (e) => {
     if (e.target === backdrop) callbacks.onClose();
-  });
+  };
   backdrop.querySelector<HTMLButtonElement>("[data-sp-export='png']")?.addEventListener("click", callbacks.onExportPng);
   backdrop.querySelector<HTMLButtonElement>("[data-sp-export='pdf']")?.addEventListener("click", callbacks.onExportPdf);
   backdrop.querySelectorAll<HTMLButtonElement>("[data-sp-opt]").forEach((btn) => {

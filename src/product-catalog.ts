@@ -20,7 +20,29 @@ export const RIDER_FLAGS = [
   "juvenile_lien",
   "deductible",
   "child_term_cap",
+  "requires_payer",
+  "unit_deducting",
 ] as const;
+
+export const COMMISSION_PROFILES = [
+  "basic",
+  "medical_card",
+  "step_up_medical",
+  "saver",
+  "unit_deducting",
+] as const;
+
+export const catalogPlanSchema = v.object({
+  id: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  code: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  name: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  aliases: v.array(v.pipe(v.string(), v.trim(), v.nonEmpty())),
+  entry_age_min: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  entry_age_max: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  pay_terms: v.pipe(v.array(v.pipe(v.string(), v.trim(), v.nonEmpty())), v.minLength(1)),
+  has_riders: v.boolean(),
+  product_type: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+});
 
 export const catalogRiderSchema = v.object({
   id: v.pipe(v.string(), v.trim(), v.nonEmpty()),
@@ -30,6 +52,9 @@ export const catalogRiderSchema = v.object({
   label_en: v.pipe(v.string(), v.trim(), v.nonEmpty()),
   label_bm: v.pipe(v.string(), v.trim(), v.nonEmpty()),
   flags: v.optional(v.array(v.picklist(RIDER_FLAGS))),
+  requires_codes: v.optional(v.array(v.pipe(v.string(), v.trim(), v.nonEmpty()))),
+  replaces_codes: v.optional(v.array(v.pipe(v.string(), v.trim(), v.nonEmpty()))),
+  commission_profile: v.optional(v.picklist(COMMISSION_PROFILES)),
   note_en: v.optional(v.string()),
   note_bm: v.optional(v.string()),
 });
@@ -46,10 +71,12 @@ export const keywordRuleSchema = v.object({
 
 export const productCatalogSchema = v.object({
   version: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  plans: v.pipe(v.array(catalogPlanSchema), v.minLength(1)),
   riders: v.pipe(v.array(catalogRiderSchema), v.minLength(1)),
   keyword_rules: v.pipe(v.array(keywordRuleSchema), v.minLength(1)),
 });
 
+export type CatalogPlan = v.InferOutput<typeof catalogPlanSchema>;
 export type CatalogRider = v.InferOutput<typeof catalogRiderSchema>;
 export type KeywordRule = v.InferOutput<typeof keywordRuleSchema>;
 export type ProductCatalog = v.InferOutput<typeof productCatalogSchema>;
@@ -95,11 +122,84 @@ const riderFuse = new Fuse(PRODUCT_CATALOG.riders, {
   ],
 });
 
+const exactPlanCodeMap = new Map<string, CatalogPlan>();
+const compactPlanCodeMap = new Map<string, CatalogPlan>();
+
+for (const plan of PRODUCT_CATALOG.plans) {
+  exactPlanCodeMap.set(normalizeCode(plan.code), plan);
+  compactPlanCodeMap.set(compactCode(plan.code), plan);
+}
+
+const planFuse = new Fuse(PRODUCT_CATALOG.plans, {
+  includeScore: true,
+  threshold: 0.3,
+  ignoreLocation: true,
+  minMatchCharLength: 2,
+  keys: [
+    { name: "code", weight: 2.2 },
+    { name: "name", weight: 1.5 },
+    { name: "aliases", weight: 1.2 },
+  ],
+});
+
 export interface CatalogMatchResult {
   matched: boolean;
   entry?: CatalogRider;
   confidence: number;
   matchType: "exact_code" | "fuzzy" | "unmapped";
+}
+
+export interface PlanMatchResult {
+  matched: boolean;
+  entry?: CatalogPlan;
+  confidence: number;
+  matchType: "exact_code" | "fuzzy" | "unmapped";
+}
+
+export function matchPlanFromCatalog(rawCodeOrName: string): PlanMatchResult {
+  const cleaned = String(rawCodeOrName || "").trim();
+  if (!cleaned) return { matched: false, confidence: 0, matchType: "unmapped" };
+
+  const norm = normalizeCode(cleaned);
+  const comp = compactCode(cleaned);
+
+  // 1. Exact plan code match on full string or leading token before " - "
+  const leadSegment = cleaned.split(/\s+-\s+/)[0] || cleaned;
+  const leadNorm = normalizeCode(leadSegment);
+  const leadComp = compactCode(leadSegment);
+
+  const exact =
+    exactPlanCodeMap.get(norm) ||
+    compactPlanCodeMap.get(comp) ||
+    exactPlanCodeMap.get(leadNorm) ||
+    compactPlanCodeMap.get(leadComp);
+  if (exact) {
+    return { matched: true, entry: exact, confidence: 1, matchType: "exact_code" };
+  }
+
+  // Check if any known plan code appears as a standalone token
+  for (const [codeNorm, entry] of exactPlanCodeMap.entries()) {
+    if (codeNorm.length < 3) continue;
+    const escaped = codeNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`).test(norm)) {
+      return { matched: true, entry, confidence: 0.96, matchType: "exact_code" };
+    }
+  }
+
+  // 2. Fuse.js fuzzy match on name and aliases
+  const results = planFuse.search(cleaned);
+  if (results.length > 0 && typeof results[0].score === "number" && results[0].score <= 0.3) {
+    const best = results[0];
+    const confidence = Math.max(0, Math.min(1, Math.round((1 - (best.score ?? 0)) * 100) / 100));
+    return {
+      matched: true,
+      entry: best.item,
+      confidence,
+      matchType: "fuzzy",
+    };
+  }
+
+  return { matched: false, confidence: 0, matchType: "unmapped" };
 }
 
 export function matchRiderFromCatalog(rawCodeOrName: string): CatalogMatchResult {

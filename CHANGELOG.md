@@ -1,5 +1,14 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.3.0-beta.5 (2026-12-27) - "Full GETB Plan & Rider Code Catalog"
+
+### New & Improved
+- **All 7 Great Eastern Takaful Base Plans Mapped (`product-catalog.json` v4.3.0):** Added structured plan definitions and a new `matchPlanFromCatalog()` lookup for `i-Great Evo` (`0738`), `i-Great Inspirasi` (`0754`), `i-Great Nova` (`0758`), `i-Great Mega Plus` (`0764`), `i-Great Yaqeen` (`4001`), `i-Great Majestik` (`4004`), and `i-Great Chinta` (`4005`) with entry age bounds, payment terms, and product types.
+- **Full Internal GETB `J`/`A` Rider Codes & Dependency Metadata:** Added internal codes (`J200`, `J201`, `J183`, `J184`, `J187`, `J190`, `J107`, `J135`, `J79`, `J99`, `J137`, `J113`, `J42`, `J98`, `J138`, `J112`, `A402`, `J125`, `J126`, `J96`, `J97`, `J407`, `J169`, `J72`, `J139`), 6 distinct new rider entries (`Shield Step Up 150`, `CI Unit-Deducting`, `Contributor Plus`, `Provider Assist`, `Contributor Assist`, `Protection Booster`), `requires_codes` / `replaces_codes` relationships, `requires_payer` / `unit_deducting` flags, and `commission_profile` tagging.
+- **Dev Note:** Schema validation in `src/product-catalog.ts` now validates `plans`, rider dependencies, and `commission_profile` via Valibot while keeping `matchRiderFromCatalog()` 100% backwards-compatible.
+
+---
+
 ## Patch v4.3.0-beta.4 (2026-12-27) - "UI/PDF Boundary Fixes & 5 Evidence-Backed Storyboard Concepts"
 
 ### New & Improved

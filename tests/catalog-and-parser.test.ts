@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import rawCatalog from "../src/data/product-catalog.json";
 import {
   PRODUCT_CATALOG,
+  matchPlanFromCatalog,
   matchRiderFromCatalog,
   validateProductCatalog,
 } from "../src/product-catalog";
@@ -46,21 +47,106 @@ function makeSampleQuote(overrides: Partial<ParsedQuotation> = {}): ParsedQuotat
   };
 }
 
-describe("v4.2.0 Product Catalog & Fuse.js Fuzzy Rider Matching", () => {
+describe("v4.3.0 Product Catalog & Fuse.js Fuzzy Plan/Rider Matching", () => {
   it("validates src/data/product-catalog.json with Valibot and rejects malformed catalog entries", () => {
     const parsed = validateProductCatalog(rawCatalog);
-    expect(parsed.version).toBe("4.2.0");
-    expect(parsed.riders.length).toBeGreaterThanOrEqual(10);
+    expect(parsed.version).toBe("4.3.0");
+    expect(parsed.plans.length).toBeGreaterThanOrEqual(7);
+    expect(parsed.riders.length).toBeGreaterThanOrEqual(16);
     expect(parsed.keyword_rules.length).toBeGreaterThanOrEqual(5);
 
-    expect(() => validateProductCatalog({ version: "4.2.0", riders: [], keyword_rules: [] })).toThrow();
+    expect(() => validateProductCatalog({ version: "4.3.0", plans: [], riders: [], keyword_rules: [] })).toThrow();
     expect(() =>
       validateProductCatalog({
-        version: "4.2.0",
+        version: "4.3.0",
+        plans: [],
         riders: [{ id: "", codes: [], aliases: [], bucket: "invalid_bucket", label_en: "", label_bm: "" }],
         keyword_rules: [],
       }),
     ).toThrow();
+  });
+
+  it("matches all 7 GETB plan codes and fuzzy plan names via matchPlanFromCatalog", () => {
+    const planChecks: Array<[string, string]> = [
+      ["0738", "evo"],
+      ["0754", "inspirasi"],
+      ["0758", "nova"],
+      ["0764", "mega_plus"],
+      ["4001", "yaqeen"],
+      ["4004", "majestik"],
+      ["4005", "chinta"],
+    ];
+
+    for (const [code, expectedId] of planChecks) {
+      const result = matchPlanFromCatalog(code);
+      expect(result.matched).toBe(true);
+      expect(result.matchType).toBe("exact_code");
+      expect(result.entry?.id).toBe(expectedId);
+    }
+
+    const inspirasi = matchPlanFromCatalog("Inspirasi");
+    expect(inspirasi.matched).toBe(true);
+    expect(inspirasi.entry?.id).toBe("inspirasi");
+
+    const yaqeen = matchPlanFromCatalog("Yaqeen");
+    expect(yaqeen.matched).toBe(true);
+    expect(yaqeen.entry?.id).toBe("yaqeen");
+
+    const majestik = matchPlanFromCatalog("i-Great Majestik");
+    expect(majestik.matched).toBe(true);
+    expect(majestik.entry?.id).toBe("majestik");
+
+    const unknownPlan = matchPlanFromCatalog("9999 UNKNOWN PLAN");
+    expect(unknownPlan.matched).toBe(false);
+    expect(unknownPlan.matchType).toBe("unmapped");
+  });
+
+  it("resolves internal GETB J/A rider codes, commission profiles, and flags", () => {
+    const j190 = matchRiderFromCatalog("J190");
+    expect(j190.matched).toBe(true);
+    expect(j190.entry?.id).toBe("medical_shield_step_up");
+    expect(j190.entry?.commission_profile).toBe("step_up_medical");
+
+    const j184 = matchRiderFromCatalog("J184");
+    expect(j184.matched).toBe(true);
+    expect(j184.entry?.id).toBe("medical_evolusi");
+    expect(j184.entry?.commission_profile).toBe("medical_card");
+
+    const j201 = matchRiderFromCatalog("J201");
+    expect(j201.matched).toBe(true);
+    expect(j201.entry?.id).toBe("medical_signature");
+    expect(j201.entry?.commission_profile).toBe("medical_card");
+
+    const j169 = matchRiderFromCatalog("J169");
+    expect(j169.matched).toBe(true);
+    expect(j169.entry?.id).toBe("saver_investment");
+    expect(j169.entry?.commission_profile).toBe("saver");
+
+    const j72 = matchRiderFromCatalog("J72");
+    expect(j72.matched).toBe(true);
+    expect(j72.entry?.id).toBe("saver_investment");
+    expect(j72.entry?.commission_profile).toBe("saver");
+
+    const j79 = matchRiderFromCatalog("J79");
+    expect(j79.matched).toBe(true);
+    expect(j79.entry?.id).toBe("ci_unit_deducting");
+    expect(j79.entry?.commission_profile).toBe("unit_deducting");
+    expect(j79.entry?.flags).toContain("unit_deducting");
+
+    const j98 = matchRiderFromCatalog("J98");
+    expect(j98.matched).toBe(true);
+    expect(j98.entry?.id).toBe("contributor_payer");
+    expect(j98.entry?.flags).toContain("requires_payer");
+
+    const a402 = matchRiderFromCatalog("A402");
+    expect(a402.matched).toBe(true);
+    expect(a402.entry?.id).toBe("contributor_payer");
+    expect(a402.entry?.flags).toContain("requires_payer");
+
+    const j107 = matchRiderFromCatalog("J107");
+    expect(j107.matched).toBe(true);
+    expect(j107.entry?.id).toBe("early_lci");
+    expect(j107.entry?.requires_codes).toContain("J89");
   });
 
   it("matches exact and messy fuzzy rider variants to catalog entries with EN & BM labels", () => {

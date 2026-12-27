@@ -6,6 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) with Semantic Ver
 
 ---
 
+## [4.2.0-beta.4] - 2026-12-27
+
+### Added
+- **Familiar-to-New Present Mode Bar:** Present Mode stays on the familiar **Matrix** by default, with 1-tap switches to **Life Brief**, **Storyboard**, **What's Different**, and **Spouse Sheet**.
+- **Plain-English Life Brief (`src/decision-brief.ts`, `src/decision-brief-ui.ts`):** Translates the exact parsed MPOS numbers into 3 real-life scenarios (*If Hospitalized*, *If Diagnosed Critical Illness*, *If Gone Too Soon / TPD*) plus a dynamic **3-Step Priority Flowchart** covering all Takaful & Life concepts (Medical, Income/CI, Family Hibah, Legacy/Debt, Long-Term Savings).
+- **"What's Different" Upgrade & Gap Window:** Instant comparison overlay between any 2 options showing exact monthly/daily price difference, plain-English **What You Gain**, honest **What You Give Up**, and count of identical rows hidden.
+- **1-Page Spouse Decision Sheet (WhatsApp PNG + 1-Page PDF):** Auto-generated 5-block leave-behind sheet with a built-in **6-Objection Malaysian Bank** (auto-picks top 3 based on plan, 1-tap swap, strictly Takaful vs Conventional compliant, zero manual typing).
+- **Direct Sun / Moon Theme Toggle Button:** Promoted Dark/Light mode switching out of the `...` menu into a dedicated Sun/Moon icon button in the visible top bar.
+
+### Fixed
+- **Storyboard -> Matrix Highlight Contrast & Color Collision:** Replaced the washed-out warm amber row fill on `.is-story-bridge-row` (which made white text on label cells unreadable and clashed with the amber Recommended column) with a distinct **Icon Legacy Teal (`#00A9B5`)** Storyboard highlight and crisp dark-teal label cells (`#073640` with `#00D2DF` accent bar).
+- **Storyboard Bridge Banner Placement:** Moved `.present-bridge-banner` neatly above the bottom Present HUD so it no longer overlaps the Icon Legacy letterhead logo.
+
+---
+
 ## [4.2.0-beta.3] - 2026-12-26
 
 ### Changed

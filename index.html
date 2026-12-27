@@ -32,6 +32,10 @@
             <button type="button" class="seg-btn active" id="btn-lang-en" data-lang-opt="en">EN</button>
             <button type="button" class="seg-btn" id="btn-lang-bm" data-lang-opt="bm">BM</button>
           </div>
+          <button type="button" id="btn-theme-toggle" class="btn btn-icon-theme" title="Switch Dark / Light Theme" aria-label="Switch Dark / Light Theme">
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
           <button type="button" id="btn-open-profiles" class="btn btn-profile" title="Switch Agent Profile or Shared PC Mode">Profile</button>
           <button type="button" id="btn-open-quotes" class="btn">Quotes</button>
           <button type="button" id="btn-present-story-shortcut" class="btn btn-present" title="Launch 5-Scene Personal Storyboard">Storyboard</button>
@@ -463,13 +467,20 @@
       <button type="button" id="btn-clear-bridge" class="ph-btn">Clear Highlight</button>
     </div>
     <div id="present-storyboard-host" class="present-storyboard-host hidden"></div>
+    <div id="present-brief-host" class="present-brief-host hidden"></div>
+    <div id="present-diff-modal" class="present-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="What's Different Comparison"></div>
+    <div id="present-spouse-modal" class="present-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="1-Page Spouse Decision Sheet"></div>
     <div id="present-stage" class="present-stage">
       <div id="present-sheet-host" class="present-sheet-host"></div>
     </div>
     <div class="present-hud">
       <output id="present-daily" aria-live="polite" hidden></output>
       <button type="button" id="btn-present-exit" class="ph-btn ph-exit">Exit</button>
+      <button type="button" id="btn-present-matrix" class="ph-btn is-active">Matrix</button>
+      <button type="button" id="btn-present-brief" class="ph-btn">Life Brief</button>
       <button type="button" id="btn-present-storyboard" class="ph-btn ph-story">Storyboard</button>
+      <button type="button" id="btn-present-diff" class="ph-btn ph-diff">What's Different</button>
+      <button type="button" id="btn-present-spouse" class="ph-btn ph-spouse">Spouse Sheet</button>
       <button type="button" id="btn-present-lang" class="ph-btn">EN / BM</button>
       <button type="button" id="btn-present-orient" class="ph-btn">Portrait / Landscape</button>
       <button type="button" id="btn-present-zout" class="ph-btn">-</button>

@@ -6,6 +6,14 @@ import { SAMPLE_STATE } from "./sample";
 import { optionsEditor, matrixEditor, notesEditor } from "./editors";
 import { exportPoster, renderPoster } from "./poster";
 import { createStoryboardController, type StoryboardController } from "./storyboard-player";
+import { getObjectionBank, type ObjectionId } from "./decision-brief";
+import {
+  exportSpouseSheetPdf,
+  exportSpouseSheetPng,
+  renderLifeBriefView,
+  renderSpouseSheetModal,
+  renderWhatsDifferentModal,
+} from "./decision-brief-ui";
 import { buildStoryDeck } from "./story-engine";
 import {
   buildStoryActHtml,
@@ -71,6 +79,11 @@ let loadedParsedQuotes: ParsedQuotation[] = [];
 const sources = new WeakMap<ProposalState["options"][number], ParsedQuotation>();
 let spotlightColIdx: number | null = null;
 let bridgeHighlightRows: number[] = [];
+let presentViewMode: "matrix" | "brief" | "storyboard" = "matrix";
+let briefHeroIdx = 0;
+let diffLeftIdx = 0;
+let diffRightIdx = 1;
+let spouseSelectedObjections: ObjectionId[] = [];
 let storyboardCtrl: StoryboardController | null = null;
 let presentPanzoom: PanzoomObject | null = null;
 let autoSaveTimer: number | null = null;
@@ -105,8 +118,13 @@ function scheduleAutoSave(): void {
 function setTheme(mode: string): void {
   const isLight = mode === "light";
   document.documentElement.setAttribute("data-theme", isLight ? "light" : "dark");
-  el("btn-dark").classList.toggle("active", !isLight);
-  el("btn-light").classList.toggle("active", isLight);
+  el("btn-dark")?.classList.toggle("active", !isLight);
+  el("btn-light")?.classList.toggle("active", isLight);
+  const toggleBtn = el("btn-theme-toggle");
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-pressed", String(isLight));
+    toggleBtn.title = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
+  }
   localStorage.setItem("jay_studio_theme", mode);
 }
 
@@ -305,10 +323,101 @@ function applyBridgeRowHighlights(): void {
   }
 }
 
-function setPresentViewMode(mode: "matrix" | "storyboard"): void {
+function getDefaultHeroIdx(): number {
+  const vis = state.options.filter((o) => !o.hidden);
+  const rec = vis.findIndex((o) => o.recommended);
+  return rec >= 0 ? rec : 0;
+}
+
+function openDiffModal(): void {
+  const vis = state.options.filter((o) => !o.hidden);
+  if (vis.length < 2) return;
+  const backdrop = el("present-diff-modal");
+  if (diffLeftIdx >= vis.length) diffLeftIdx = 0;
+  if (diffRightIdx >= vis.length || diffRightIdx === diffLeftIdx) {
+    diffRightIdx = diffLeftIdx === 0 ? 1 : 0;
+  }
+  const render = () => {
+    renderWhatsDifferentModal(
+      backdrop,
+      state,
+      diffLeftIdx,
+      diffRightIdx,
+      (l, r) => {
+        diffLeftIdx = l;
+        diffRightIdx = r;
+        render();
+      },
+      () => backdrop.classList.add("hidden"),
+    );
+  };
+  render();
+}
+
+function openSpouseModal(): void {
+  const vis = state.options.filter((o) => !o.hidden);
+  if (briefHeroIdx >= vis.length) briefHeroIdx = getDefaultHeroIdx();
+  if (spouseSelectedObjections.length === 0) {
+    spouseSelectedObjections = getObjectionBank(state, briefHeroIdx).defaults;
+  }
+  const backdrop = el("present-spouse-modal");
+  const render = () => {
+    renderSpouseSheetModal(backdrop, state, briefHeroIdx, spouseSelectedObjections, {
+      onChangeHero: (idx) => {
+        briefHeroIdx = idx;
+        render();
+      },
+      onToggleObjection: (id) => {
+        if (spouseSelectedObjections.includes(id)) {
+          if (spouseSelectedObjections.length > 1) {
+            spouseSelectedObjections = spouseSelectedObjections.filter((x) => x !== id);
+          }
+        } else {
+          spouseSelectedObjections = [...spouseSelectedObjections, id].slice(-3);
+        }
+        render();
+      },
+      onExportPng: () => {
+        exportSpouseSheetPng(state, briefHeroIdx, spouseSelectedObjections).catch(() => {});
+      },
+      onExportPdf: () => {
+        exportSpouseSheetPdf(state, briefHeroIdx, spouseSelectedObjections);
+      },
+      onClose: () => backdrop.classList.add("hidden"),
+    });
+  };
+  render();
+}
+
+function renderPresentBrief(): void {
+  const host = el("present-brief-host");
+  if (!host) return;
+  const vis = state.options.filter((o) => !o.hidden);
+  if (briefHeroIdx >= vis.length) briefHeroIdx = getDefaultHeroIdx();
+  renderLifeBriefView(host, state, briefHeroIdx, {
+    onSelectHero: (idx) => {
+      briefHeroIdx = idx;
+      renderPresentBrief();
+    },
+    onOpenDiff: () => openDiffModal(),
+    onOpenSpouse: () => openSpouseModal(),
+    onBackToMatrix: () => {
+      setPresentViewMode("matrix");
+      renderPresentSheet();
+    },
+  });
+}
+
+function setPresentViewMode(mode: "matrix" | "brief" | "storyboard"): void {
+  presentViewMode = mode;
   const sbHost = el("present-storyboard-host");
+  const briefHost = el("present-brief-host");
   const stage = el("present-stage");
-  const btn = el("btn-present-storyboard");
+  const btnMatrix = el("btn-present-matrix");
+  const btnBrief = el("btn-present-brief");
+  const btnStory = el("btn-present-storyboard");
+  const btnDiff = el("btn-present-diff");
+
   if (!storyboardCtrl) {
     storyboardCtrl = createStoryboardController(sbHost, (heroColIdx, rows) => {
       spotlightColIdx = heroColIdx;
@@ -317,25 +426,43 @@ function setPresentViewMode(mode: "matrix" | "storyboard"): void {
       renderPresentSheet();
     });
   }
+
   const isStory = mode === "storyboard";
+  const isBrief = mode === "brief";
+  const isMatrix = mode === "matrix";
+  const visCount = state.options.filter((o) => !o.hidden).length;
+
   sbHost.classList.toggle("hidden", !isStory);
-  stage.classList.toggle("hidden", isStory);
-  btn.classList.toggle("is-active", isStory);
-  btn.textContent = isStory ? (state.doc_lang === "bm" ? "Matriks" : "Matrix") : "Storyboard";
+  briefHost?.classList.toggle("hidden", !isBrief);
+  stage.classList.toggle("hidden", !isMatrix);
+  btnMatrix?.classList.toggle("is-active", isMatrix);
+  btnBrief?.classList.toggle("is-active", isBrief);
+  btnStory?.classList.toggle("is-active", isStory);
+  if (btnDiff) btnDiff.classList.toggle("hidden", visCount < 2);
+
   if (isStory) {
     el("present-bridge-banner")?.classList.add("hidden");
     storyboardCtrl.open(state);
   } else {
     storyboardCtrl.close();
-    applyBridgeRowHighlights();
+    if (isBrief) {
+      el("present-bridge-banner")?.classList.add("hidden");
+      renderPresentBrief();
+    } else {
+      applyBridgeRowHighlights();
+    }
   }
 }
 
 function renderPresentSheet(): void {
   const overlay = el("present-overlay");
   if (overlay.classList.contains("hidden")) return;
-  if (storyboardCtrl?.isOpen()) {
+  if (presentViewMode === "storyboard" && storyboardCtrl?.isOpen()) {
     storyboardCtrl.refresh(state);
+    return;
+  }
+  if (presentViewMode === "brief") {
+    renderPresentBrief();
     return;
   }
   const host = el("present-sheet-host");
@@ -362,6 +489,12 @@ function openPresentMode(): void {
   el("more-menu").removeAttribute("open");
   spotlightColIdx = null;
   bridgeHighlightRows = [];
+  briefHeroIdx = getDefaultHeroIdx();
+  diffLeftIdx = briefHeroIdx > 0 ? briefHeroIdx - 1 : 0;
+  diffRightIdx = briefHeroIdx > 0 ? briefHeroIdx : 1;
+  spouseSelectedObjections = getObjectionBank(state, briefHeroIdx).defaults;
+  el("present-diff-modal")?.classList.add("hidden");
+  el("present-spouse-modal")?.classList.add("hidden");
   const overlay = el("present-overlay");
   overlay.classList.remove("hidden");
   setPresentViewMode("matrix");
@@ -376,6 +509,8 @@ function closePresentMode(): void {
   overlay.classList.add("hidden");
   spotlightColIdx = null;
   bridgeHighlightRows = [];
+  el("present-diff-modal")?.classList.add("hidden");
+  el("present-spouse-modal")?.classList.add("hidden");
   storyboardCtrl?.close();
   el("present-bridge-banner")?.classList.add("hidden");
   if (presentPanzoom) {
@@ -1223,6 +1358,10 @@ document.querySelectorAll<HTMLButtonElement>("[data-orient]").forEach((btn) => {
 document.querySelectorAll<HTMLButtonElement>("[data-theme-opt]").forEach((btn) => {
   btn.addEventListener("click", () => setTheme(btn.dataset.themeOpt || "dark"));
 });
+el("btn-theme-toggle")?.addEventListener("click", () => {
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  setTheme(isLight ? "dark" : "light");
+});
 
 document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -1749,14 +1888,18 @@ el("btn-present-story-shortcut")?.addEventListener("click", () => {
   openPresentMode();
   setPresentViewMode("storyboard");
 });
-el("btn-present-storyboard")?.addEventListener("click", () => {
-  if (storyboardCtrl?.isOpen()) {
-    setPresentViewMode("matrix");
-    renderPresentSheet();
-  } else {
-    setPresentViewMode("storyboard");
-  }
+el("btn-present-matrix")?.addEventListener("click", () => {
+  setPresentViewMode("matrix");
+  renderPresentSheet();
 });
+el("btn-present-brief")?.addEventListener("click", () => {
+  setPresentViewMode("brief");
+});
+el("btn-present-storyboard")?.addEventListener("click", () => {
+  setPresentViewMode("storyboard");
+});
+el("btn-present-diff")?.addEventListener("click", () => openDiffModal());
+el("btn-present-spouse")?.addEventListener("click", () => openSpouseModal());
 el("btn-clear-bridge")?.addEventListener("click", () => {
   bridgeHighlightRows = [];
   applyBridgeRowHighlights();

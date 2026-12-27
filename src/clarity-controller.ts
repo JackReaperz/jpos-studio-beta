@@ -133,8 +133,8 @@ export function createClarityController(getState: () => ProposalState) {
     const state = getState();
     ensureValidIndices(state);
 
-    // Clean up any previously injected inline Before-vs-After badges & classes
-    host.querySelectorAll(".mx-diff-role-badge, .mx-diff-delta").forEach((n) => n.remove());
+    // Clean up any previously injected inline Before-vs-After badges, daily callout & classes
+    host.querySelectorAll(".mx-diff-role-badge, .mx-diff-delta, .mx-daily-callout").forEach((n) => n.remove());
     host
       .querySelectorAll<HTMLElement>(
         ".is-diff-from-col, .is-diff-to-col, .is-diff-other-col, .is-diff-cell-before, .is-diff-cell-after, .is-diff-good, .is-diff-bad, .is-diff-neutral",
@@ -189,6 +189,20 @@ export function createClarityController(getState: () => ProposalState) {
     const rowDiffMap = activeDiff ? new Map(activeDiff.allRows.map((r) => [r.rowIdx, r])) : null;
     const isBm = state.doc_lang === "bm";
 
+    // Inject calm Daily Cost Estimate callout right above the tapped column's price header
+    if (c.spotlightColIdx !== null) {
+      const spotTh = host.querySelector<HTMLElement>(`thead th[data-col-idx="${c.spotlightColIdx}"]`);
+      const calloutHtml = buildSpotlightChipsHtml(state, c.spotlightColIdx, c.baselineColIdx);
+      if (spotTh && calloutHtml) {
+        const callout = document.createElement("div");
+        callout.className = "mx-daily-callout";
+        callout.dataset.colIdx = String(c.spotlightColIdx);
+        callout.setAttribute("role", "status");
+        callout.innerHTML = calloutHtml;
+        spotTh.prepend(callout);
+      }
+    }
+
     // Inject BEFORE / AFTER header badges + monthly price delta directly on the matrix table
     if (activeDiff) {
       const fromTh = host.querySelector<HTMLElement>(`thead th[data-col-idx="${activeDiff.fromIdx}"]`);
@@ -240,17 +254,10 @@ export function createClarityController(getState: () => ProposalState) {
 
   function renderSpotlightCard(target: HTMLElement | null): void {
     if (!target) return;
-    const state = getState();
-    ensureValidIndices(state);
-    if (c.spotlightColIdx === null) {
-      target.hidden = true;
-      target.dataset.colIdx = "";
-      target.innerHTML = "";
-      return;
-    }
-    target.hidden = false;
-    target.dataset.colIdx = String(c.spotlightColIdx);
-    target.innerHTML = buildSpotlightChipsHtml(state, c.spotlightColIdx, c.baselineColIdx);
+    // Daily Cost Estimate now renders directly above the tapped column's price header (.mx-daily-callout)
+    target.hidden = true;
+    target.dataset.colIdx = "";
+    target.innerHTML = "";
   }
 
   function renderDiffCardInto(

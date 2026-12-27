@@ -5037,9 +5037,49 @@ td.is-rec-col { background: var(--th-row-tint); }
   background: #0369A1;
   color: #FFFFFF;
 }
+/* Calm Daily Cost Estimate Callout Floating Directly Above Tapped Column Prices */
+.proposal-sheet thead th[data-col-idx] {
+  position: relative;
+}
+.mx-daily-callout {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  width: max-content;
+  max-width: min(290px, 85vw);
+  background: rgba(7, 20, 24, 0.96);
+  color: #F8FAFC;
+  border: 1px solid var(--focus, #00A9B5);
+  border-left-width: 5px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font: 700 12.5px/1.3 Manrope, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+}
+.mx-daily-callout::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--focus, #00A9B5);
+}
+.mx-daily-callout[data-col-idx="0"] { --focus: #00A9B5; }
+.mx-daily-callout[data-col-idx="1"] { --focus: #F5A623; }
+.mx-daily-callout[data-col-idx="2"] { --focus: #34D399; }
+.mx-daily-callout[data-col-idx="3"] { --focus: #ED859E; }
+.mx-daily-callout[data-col-idx="4"] { --focus: #58ABE2; }
+
 @media print {
   .mx-diff-role-badge,
   .mx-diff-delta,
+  .mx-daily-callout,
   .floating-diff-card {
     display: none !important;
   }

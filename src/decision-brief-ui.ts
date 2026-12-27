@@ -42,7 +42,7 @@ const QA_ICON_SVG =
   '<svg class="sp-qa-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
 
 /**
- * Compact, low-text Floating Spotlight Card content
+ * Calm Daily Cost Estimate callout shown right above the selected column's price header
  * (shared identically between Live Preview and Present Mode).
  */
 export function buildSpotlightChipsHtml(
@@ -53,33 +53,12 @@ export function buildSpotlightChipsHtml(
   const delta = buildSpotlightDelta(state, targetIdx, baselineIdx);
   if (!delta) return "";
   const isBm = delta.lang === "bm";
-  const visible = visibleProposal(state);
-  const hasMultiple = visible.options.length >= 2;
   const estText = isBm
     ? `${esc(delta.targetLabel)} · Anggaran RM${esc(delta.dailyStr)}/hari`
     : `${esc(delta.targetLabel)} · Est. RM${esc(delta.dailyStr)}/day`;
 
-  const compareSelectHtml = hasMultiple
-    ? `<button type="button" class="sp-vs-pill" data-spotlight-cycle="1" title="${isBm ? "Tukar opsyen perbandingan" : "Cycle comparison baseline"}">vs ${esc(delta.baselineLabel)} &#8644;</button>`
-    : "";
-
-  const priceChipHtml =
-    hasMultiple && delta.monthlyDiffMyr !== 0
-      ? `<span class="sp-delta-chip is-cost">${esc(delta.monthlyDeltaLabel)}</span>`
-      : "";
-
-  const chipsHtml = delta.chips
-    .slice(0, priceChipHtml ? 3 : 4)
-    .map(
-      (c) =>
-        `<span class="sp-delta-chip is-${c.kind === "cost" ? "cost" : c.tone}">${esc(c.label)}: <strong>${esc(c.deltaText)}</strong></span>`,
-    )
-    .join("");
-
   return `<div class="sp-spot-main">
     <span class="sp-spot-title">${estText}</span>
-    ${compareSelectHtml}
-    ${hasMultiple ? `<div class="sp-spot-chips">${priceChipHtml}${chipsHtml}</div>` : ""}
   </div>`;
 }
 

@@ -107,8 +107,10 @@ describe("v4.3.0-beta.1 Decision Brief, Visual Spotlight & Spouse Sheet", () => 
 
     const html = buildSpouseSheetHtml(mega, 1);
     expect(html).not.toMatch(/[\u2013\u2014]/);
-    expect(html).toContain("2 QUESTIONS YOUR SPOUSE MIGHT ASK");
-    expect(html).toContain("Next Step:");
+    expect(html).not.toMatch(/BLUF|QUIET REFRAME|SPOUSE LEAVE-BEHIND|TWO DIFFERENT TOMORROWS/i);
+    expect(html).toContain("TWO QUESTIONS YOU MIGHT BE WONDERING");
+    expect(html).toContain("Whenever You're Both Ready:");
+    expect(html).toContain("walked through a few options today");
     expect(html).not.toContain("Not Included in This Quote");
 
     const takClaim = getObjectionBank({ ...mega, product_line: "takaful" }, 1).all.find((o) => o.id === "claim_speed")!;
@@ -120,6 +122,17 @@ describe("v4.3.0-beta.1 Decision Brief, Visual Spotlight & Spouse Sheet", () => 
     expect(convClaim.answer).not.toContain("Hibah");
   });
 
+  it("ignores Balancer rows in spotlight delta chips", () => {
+    const mega = makeMegaPlusFixture();
+    mega.matrix_rows.push({
+      section: "Protection & Benefits",
+      label: "Balancer",
+      values: ["-", "RM265.05/mo"],
+    });
+    const delta = buildSpotlightDelta(mega, 1, 0)!;
+    expect(JSON.stringify(delta.chips)).not.toMatch(/balancer/i);
+  });
+
   it("supports BM localization and HTML escaping in Spouse Sheet", () => {
     const bmState = {
       ...makeMegaPlusFixture(),
@@ -128,8 +141,8 @@ describe("v4.3.0-beta.1 Decision Brief, Visual Spotlight & Spouse Sheet", () => 
     };
     const html = buildSpouseSheetHtml(bmState, 0);
     expect(html).toContain("Ali &amp; &lt;Siti&gt;");
-    expect(html).toContain("RINGKASAN 1-HALAMAN");
-    expect(html).toContain("2 SOALAN YANG PASANGAN MUNGKIN TANYA");
-    expect(html).toContain("Langkah Seterusnya:");
+    expect(html).toContain("RINGKASAN UNTUK DIKONGSI DI RUMAH");
+    expect(html).toContain("DUA SOALAN YANG MUNGKIN ANDA TERFIKIR");
+    expect(html).toContain("Bila Anda Sedia:");
   });
 });

@@ -1,5 +1,20 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.3.0-beta.2 (2026-12-27) - "Full-Page Spouse Summary & Mock-Up Bill Storyboard"
+
+### New & Improved
+- **Interactive Mock-Up Bill Storyboard (Frame 2):** Replaced abstract comparison cards with a crisp Malaysian mock-up bill/invoice receipt featuring **1-tap lifestyle presets** (`RM3k / RM5k / RM8k/mo`, `RM50k / RM85k / RM150k`, `RM4k / RM6k / RM10k/mo`), **custom bill typing with live auto-detected SVG icons** (home, car, food, kids, parents, utilities, surgery, medicine, hospital, salary, loan, receipt), and **live side-by-side calculation cards** (*Covered* vs *Shortfall* + where the gap comes from) that update instantly when switching Option A / B / C.
+- **Full-Page Spouse Summary (Written Directly to the Partner):** Promoted Spouse Sheet out of a pop-up modal into its own clean **4th full page** (`Matrix | Brief | Story | Spouse`) in both Live Preview and Present Mode, addressed warmly *to the spouse* so it captures the final 20% of the family decision naturally.
+
+### Changed
+- **Zero Internal/Sales Labels Exposed:** Replaced all meta headings with natural prospect-facing language (`"BLUF LIFE BRIEF"` -> `"AT A GLANCE"`, `"THE QUIET REFRAME"` -> `"WHAT THIS COSTS PER DAY"`, `"SPOUSE LEAVE-BEHIND"` -> `"SUMMARY TO SHARE AT HOME"`, `"TWO DIFFERENT TOMORROWS"` -> `"WHEN THE BILL ARRIVES"`).
+- **Clearer Life Brief Flow:** Added a natural 1-line framing sentence and subtle numbered section cues (`1. WHAT THIS COVERS` -> `2. QUICK FAMILY PRIORITY CHECK`) so prospects and agents immediately know how to walk through it together.
+
+### Fixed
+- **Hidden `Balancer` Rider on `i-Great Mega Plus`:** Filtered out the internal `Balancer` funding rider from comparison matrices and spotlight delta chips automatically.
+
+---
+
 ## Patch v4.3.0-beta.1 (2026-12-27) - "Upstream v4.2.1 Sync + Unified Clarity & Visual Diff"
 
 ### New & Improved

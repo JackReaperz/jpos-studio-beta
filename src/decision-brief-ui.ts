@@ -67,9 +67,8 @@ export function buildSpotlightChipsHtml(
 }
 
 /**
- * Airy, 4-block BLUF 1-Page Spouse Decision Sheet (reads in ~20s on WhatsApp).
- * Blocks: (1) BLUF Header + RM/day, (2) Top 3 Actual Plan Strengths,
- * (3) 2 Tailored Spouse Q&As, (4) Clear Next Step + Honest Footer.
+ * Airy, 4-block 1-Page Spouse Summary written directly to the spouse ("the last 20%").
+ * Zero internal/sales-playbook labels, reads cleanly in ~20s on WhatsApp.
  */
 export function buildSpouseSheetHtml(
   state: ProposalState,
@@ -80,10 +79,10 @@ export function buildSpouseSheetHtml(
   const isBm = brief.lang === "bm";
 
   return `<article class="spouse-sheet" lang="${isBm ? "ms" : "en"}">
-    <!-- BLOCK 1: BLUF HEADER -->
+    <!-- BLOCK 1: SPOUSE-ADDRESSED HEADER & WARM CONTEXT -->
     <header class="sp-header">
       <div class="sp-head-left">
-        <div class="sp-kicker">ICON LEGACY · ${isBm ? "RINGKASAN 1-HALAMAN" : "1-PAGE FAMILY SUMMARY"}</div>
+        <div class="sp-kicker">ICON LEGACY · ${isBm ? "RINGKASAN UNTUK DIKONGSI DI RUMAH" : "A QUICK SUMMARY TO SHARE AT HOME"}</div>
         <h2 class="sp-title">${esc(brief.clientName)}${brief.clientAge ? ` (${brief.clientAge})` : ""} · ${esc(brief.planName)}</h2>
         <div class="sp-badges">
           <span class="sp-badge-opt">${esc(brief.heroLabel)}</span>
@@ -97,9 +96,14 @@ export function buildSpouseSheetHtml(
       </div>
     </header>
 
+    <div class="sp-greeting-banner">
+      <p class="sp-greeting-text">${esc(brief.spouseGreeting)}</p>
+      <p class="sp-shortlist-line">${esc(brief.spouseWhyShortlisted)}</p>
+    </div>
+
     <!-- BLOCK 2: TOP 3 ACTUAL PLAN STRENGTHS -->
     <section class="sp-section">
-      <div class="sp-sec-label">${isBm ? "APA YANG PELAN INI LINDUNGI" : "WHAT THIS PLAN ACTUALLY PROTECTS"}</div>
+      <div class="sp-sec-label">${isBm ? "1. APA YANG PELAN INI LINDUNGI UNTUK KELUARGA ANDA" : "1. WHAT THIS PROTECTS FOR YOUR HOUSEHOLD"}</div>
       <div class="sp-outcomes-grid sp-cols-${Math.max(1, brief.strengths.length)}">
         ${brief.strengths
           .map(
@@ -114,9 +118,9 @@ export function buildSpouseSheetHtml(
       </div>
     </section>
 
-    <!-- BLOCK 3: 2 TAILORED SPOUSE Q&AS -->
+    <!-- BLOCK 3: 2 HONEST QUESTIONS YOU MIGHT BE WONDERING -->
     <section class="sp-section">
-      <div class="sp-sec-label">${isBm ? "2 SOALAN YANG PASANGAN MUNGKIN TANYA" : "2 QUESTIONS YOUR SPOUSE MIGHT ASK"}</div>
+      <div class="sp-sec-label">${isBm ? "2. DUA SOALAN YANG MUNGKIN ANDA TERFIKIR" : "2. TWO QUESTIONS YOU MIGHT BE WONDERING"}</div>
       <div class="sp-qa-grid sp-qa-two">
         ${brief.selectedObjections
           .map(
@@ -129,10 +133,10 @@ export function buildSpouseSheetHtml(
       </div>
     </section>
 
-    <!-- BLOCK 4: EXPLICIT NEXT STEP + COMPLIANCE FOOTER -->
+    <!-- BLOCK 4: ZERO-PRESSURE NEXT STEP + COMPLIANCE FOOTER -->
     <footer class="sp-footer">
       <div class="sp-next-step">
-        <strong>${isBm ? "Langkah Seterusnya:" : "Next Step:"}</strong>
+        <strong>${isBm ? "Bila Anda Sedia:" : "Whenever You're Both Ready:"}</strong>
         <span>${esc(brief.nextStepPrompt)}</span>
       </div>
       <div class="sp-foot-meta">
@@ -196,8 +200,8 @@ export interface LifeBriefCallbacks {
 }
 
 /**
- * Compact BLUF Life Brief (4-7 cognitive chunks max, fits cleanly on screen).
- * Shared by both Live Preview and Present Mode.
+ * Prospect-first Life Brief (At a Glance).
+ * Zero internal/sales jargon; subtle numbered flow makes it effortless to read together.
  */
 export function renderLifeBriefView(
   host: HTMLElement,
@@ -213,8 +217,9 @@ export function renderLifeBriefView(
   host.innerHTML = `<div class="lb-shell ${callbacks.compactMode ? "is-compact" : ""}">
     <div class="lb-top-bar">
       <div>
-        <div class="lb-kicker">${isBm ? "RINGKASAN BLUF" : "BLUF LIFE BRIEF"} · ${esc(brief.planName)}</div>
+        <div class="lb-kicker">${isBm ? "GAMBARAN RINGKAS" : "AT A GLANCE"} · ${esc(brief.planName)}</div>
         <h2 class="lb-title">${esc(brief.clientName)} · ${esc(brief.heroLabel)}</h2>
+        <p class="lb-intro-line">${esc(brief.briefIntroLine)}</p>
       </div>
       <div class="lb-top-right">
         <div class="lb-price-badge">
@@ -240,27 +245,30 @@ export function renderLifeBriefView(
           : `<div class="lb-concept-chips">${brief.conceptBadges.map((b) => `<span class="lb-concept-chip">${esc(b)}</span>`).join("")}</div>`
       }
       <div class="lb-inline-actions">
-        <button type="button" class="lb-act-btn is-amber" data-lb-action="spouse">${isBm ? "Helaian Pasangan" : "Spouse Sheet"}</button>
+        <button type="button" class="lb-act-btn is-amber" data-lb-action="spouse">${isBm ? "Kongsi di Rumah" : "Summary for Home"}</button>
         <button type="button" class="lb-act-btn" data-lb-action="matrix">${isBm ? "Matriks" : "Matrix"}</button>
       </div>
     </div>
 
-    <div class="lb-outcomes-grid lb-cols-${Math.max(1, brief.strengths.length)}">
-      ${brief.strengths
-        .map(
-          (s) => `<article class="lb-card is-covered">
-            <span class="lb-card-kicker">${esc(s.kicker)}</span>
-            <h3 class="lb-card-title">${esc(s.title)}</h3>
-            <div class="lb-card-val">${esc(s.headline)}</div>
-            <p class="lb-card-detail">${esc(s.oneLiner)}</p>
-          </article>`,
-        )
-        .join("")}
+    <div class="lb-flow-section">
+      <div class="lb-section-cue">${isBm ? "1. APA YANG PELAN INI LINDUNGI" : "1. WHAT THIS COVERS"}</div>
+      <div class="lb-outcomes-grid lb-cols-${Math.max(1, brief.strengths.length)}">
+        ${brief.strengths
+          .map(
+            (s) => `<article class="lb-card is-covered">
+              <span class="lb-card-kicker">${esc(s.kicker)}</span>
+              <h3 class="lb-card-title">${esc(s.title)}</h3>
+              <div class="lb-card-val">${esc(s.headline)}</div>
+              <p class="lb-card-detail">${esc(s.oneLiner)}</p>
+            </article>`,
+          )
+          .join("")}
+      </div>
     </div>
 
     <section class="lb-flow-panel">
       <div class="lb-flow-head">
-        <span class="lb-kicker">${esc(brief.flowchartTitle)}</span>
+        <span class="lb-kicker">2. ${esc(isBm ? "SEMAKAN KEUTAMAAN KELUARGA" : "QUICK FAMILY PRIORITY CHECK")}</span>
         <div class="lb-concept-chips">
           ${brief.conceptBadges.map((b) => `<span class="lb-concept-chip">${esc(b)}</span>`).join("")}
         </div>
@@ -289,8 +297,12 @@ export function renderLifeBriefView(
   host.querySelector<HTMLButtonElement>("[data-lb-action='matrix']")?.addEventListener("click", callbacks.onBackToMatrix);
 }
 
-export function renderSpouseSheetModal(
-  backdrop: HTMLElement,
+/**
+ * Full-page Share-at-Home / Spouse Summary view (replaces pop-up modal).
+ * Works identically inside Live Preview and Present Mode.
+ */
+export function renderSpousePageView(
+  host: HTMLElement,
   state: ProposalState,
   heroIdx: number,
   selectedObjections: ObjectionId[],
@@ -299,7 +311,8 @@ export function renderSpouseSheetModal(
     onToggleObjection: (id: ObjectionId) => void;
     onExportPng: () => void;
     onExportPdf: () => void;
-    onClose: () => void;
+    onBackToMatrix: () => void;
+    compactMode?: boolean;
   },
 ): void {
   const visible = visibleProposal(state);
@@ -307,17 +320,16 @@ export function renderSpouseSheetModal(
   const isBm = brief.lang === "bm";
   const activeSet = new Set(brief.selectedObjections.map((o) => o.id));
 
-  backdrop.classList.remove("hidden");
-  backdrop.innerHTML = `<div class="pm-card pm-spouse-card">
-    <div class="pm-head">
+  host.innerHTML = `<div class="lb-shell sp-page-shell ${callbacks.compactMode ? "is-compact" : ""}">
+    <div class="sp-page-bar">
       <div>
-        <div class="lb-kicker">${isBm ? "PEK PASANGAN · SEDIA WHATSAPP" : "SPOUSE LEAVE-BEHIND · WHATSAPP READY"}</div>
-        <h3 class="pm-title">${isBm ? "Ringkasan Keputusan 1-Halaman" : "1-Page Spouse Decision Sheet"}</h3>
+        <div class="lb-kicker">${isBm ? "RINGKASAN UNTUK DIKONGSI DI RUMAH" : "SUMMARY TO SHARE AT HOME"}</div>
+        <h2 class="lb-title">${isBm ? "Helaian Pasangan 1-Halaman" : "1-Page Summary for Your Partner"}</h2>
       </div>
       <div class="pm-head-actions">
-        <button type="button" class="ph-btn ph-spouse" data-sp-export="png">${isBm ? "PNG WhatsApp" : "WhatsApp PNG"}</button>
-        <button type="button" class="ph-btn ph-diff" data-sp-export="pdf">${isBm ? "PDF 1-Halaman" : "1-Page PDF"}</button>
-        <button type="button" class="ph-btn" data-pm-close="1">${isBm ? "Tutup" : "Close"}</button>
+        <button type="button" class="lb-act-btn is-amber" data-sp-export="png">${isBm ? "PNG WhatsApp" : "WhatsApp PNG"}</button>
+        <button type="button" class="lb-act-btn is-teal" data-sp-export="pdf">${isBm ? "PDF 1-Halaman" : "1-Page PDF"}</button>
+        <button type="button" class="lb-act-btn" data-sp-back="1">${isBm ? "Matriks" : "Matrix"}</button>
       </div>
     </div>
 
@@ -325,12 +337,12 @@ export function renderSpouseSheetModal(
       ${
         visible.options.length > 1
           ? `<div class="pm-ctrl-group">
-              <span class="pm-ctrl-lbl">${isBm ? "Opsyen:" : "Option:"}</span>
+              <span class="pm-ctrl-lbl">${isBm ? "Opsyen Disenarai Pendek:" : "Shortlisted Option:"}</span>
               <div class="pm-chip-row">
                 ${visible.options
                   .map(
                     (o, i) =>
-                      `<button type="button" class="pm-chip ${i === brief.heroIdx ? "is-active" : ""}" data-sp-opt="${i}">${esc(o.label)}</button>`,
+                      `<button type="button" class="pm-chip ${i === brief.heroIdx ? "is-active" : ""}" data-sp-opt="${i}">${esc(o.label.split(" - ")[0].trim())}</button>`,
                   )
                   .join("")}
               </div>
@@ -338,7 +350,7 @@ export function renderSpouseSheetModal(
           : ""
       }
       <div class="pm-ctrl-group">
-        <span class="pm-ctrl-lbl">${isBm ? "Pilih 2 Soalan Pasangan:" : "Pick 2 Spouse Questions:"}</span>
+        <span class="pm-ctrl-lbl">${isBm ? "Pilih 2 Soalan Utama:" : "Pick 2 Questions to Include:"}</span>
         <div class="pm-chip-row">
           ${brief.allObjections
             .map(
@@ -350,21 +362,18 @@ export function renderSpouseSheetModal(
       </div>
     </div>
 
-    <div class="pm-spouse-preview">
+    <div class="sp-page-card-frame">
       ${buildSpouseSheetHtml(state, brief.heroIdx, brief.selectedObjections.map((o) => o.id))}
     </div>
   </div>`;
 
-  backdrop.querySelector<HTMLButtonElement>("[data-pm-close]")?.addEventListener("click", callbacks.onClose);
-  backdrop.onclick = (e) => {
-    if (e.target === backdrop) callbacks.onClose();
-  };
-  backdrop.querySelector<HTMLButtonElement>("[data-sp-export='png']")?.addEventListener("click", callbacks.onExportPng);
-  backdrop.querySelector<HTMLButtonElement>("[data-sp-export='pdf']")?.addEventListener("click", callbacks.onExportPdf);
-  backdrop.querySelectorAll<HTMLButtonElement>("[data-sp-opt]").forEach((btn) => {
+  host.querySelector<HTMLButtonElement>("[data-sp-back]")?.addEventListener("click", callbacks.onBackToMatrix);
+  host.querySelector<HTMLButtonElement>("[data-sp-export='png']")?.addEventListener("click", callbacks.onExportPng);
+  host.querySelector<HTMLButtonElement>("[data-sp-export='pdf']")?.addEventListener("click", callbacks.onExportPdf);
+  host.querySelectorAll<HTMLButtonElement>("[data-sp-opt]").forEach((btn) => {
     btn.addEventListener("click", () => callbacks.onChangeHero(Number(btn.dataset.spOpt) || 0));
   });
-  backdrop.querySelectorAll<HTMLButtonElement>("[data-sp-obj]").forEach((btn) => {
+  host.querySelectorAll<HTMLButtonElement>("[data-sp-obj]").forEach((btn) => {
     btn.addEventListener("click", () => callbacks.onToggleObjection(btn.dataset.spObj as ObjectionId));
   });
 }

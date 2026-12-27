@@ -4,12 +4,12 @@ import {
   exportSpouseSheetPdf,
   exportSpouseSheetPng,
   renderLifeBriefView,
-  renderSpouseSheetModal,
+  renderSpousePageView,
 } from "./decision-brief-ui";
 import type { ProposalState } from "./types";
 
-export type PresentViewMode = "matrix" | "brief" | "storyboard";
-export type PreviewClarityMode = "matrix" | "brief";
+export type PresentViewMode = "matrix" | "brief" | "storyboard" | "spouse";
+export type PreviewClarityMode = "matrix" | "brief" | "spouse";
 
 export interface ClarityState {
   spotlightColIdx: number | null;
@@ -103,14 +103,12 @@ export function createClarityController(getState: () => ProposalState) {
     const state = getState();
     ensureValidIndices(state);
 
-    // 1. Column Spotlight & Dimming
     host.querySelectorAll<HTMLElement>("[data-col-idx]:not([data-merged])").forEach((cell) => {
       const focused = c.spotlightColIdx !== null && Number(cell.dataset.colIdx) === c.spotlightColIdx;
       cell.classList.toggle("is-spotlight-col", focused);
       cell.classList.toggle("is-dimmed-col", c.spotlightColIdx !== null && !focused);
     });
 
-    // 2. Storyboard Bridge Teal Row Highlights
     const bridgeSet = new Set(c.bridgeHighlightRows);
     host.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach((tr) => {
       const cell = tr.querySelector<HTMLElement>("td[data-row-idx]");
@@ -118,7 +116,6 @@ export function createClarityController(getState: () => ProposalState) {
       tr.classList.toggle("is-story-bridge-row", bridgeSet.has(idx));
     });
 
-    // 3. Diffs Only Row Dimming (Apple/Stripe visual diff)
     const diffPair: [number, number] | undefined =
       c.spotlightColIdx !== null && visibleOptions(state).length >= 2
         ? [c.spotlightColIdx, c.baselineColIdx]
@@ -168,40 +165,40 @@ export function createClarityController(getState: () => ProposalState) {
     });
   }
 
-  function openSpouseModal(backdrop: HTMLElement | null): void {
-    if (!backdrop) return;
+  function renderSpouseInto(
+    host: HTMLElement | null,
+    opts: { compactMode?: boolean; onBackToMatrix: () => void },
+  ): void {
+    if (!host) return;
     const state = getState();
     ensureValidIndices(state);
     if (c.spouseObjections.length === 0) {
       c.spouseObjections = getObjectionBank(state, c.briefHeroIdx).defaults;
     }
-    const draw = () => {
-      renderSpouseSheetModal(backdrop, getState(), c.briefHeroIdx, c.spouseObjections, {
-        onChangeHero: (idx) => {
-          c.briefHeroIdx = idx;
-          draw();
-        },
-        onToggleObjection: (id) => {
-          if (c.spouseObjections.includes(id)) {
-            if (c.spouseObjections.length > 1) {
-              c.spouseObjections = c.spouseObjections.filter((x) => x !== id);
-            }
-          } else {
-            // Strictly max 2 active spouse questions (low cognitive load)
-            c.spouseObjections = [...c.spouseObjections, id].slice(-2);
+    renderSpousePageView(host, state, c.briefHeroIdx, c.spouseObjections, {
+      compactMode: opts.compactMode,
+      onChangeHero: (idx) => {
+        c.briefHeroIdx = idx;
+        renderSpouseInto(host, opts);
+      },
+      onToggleObjection: (id) => {
+        if (c.spouseObjections.includes(id)) {
+          if (c.spouseObjections.length > 1) {
+            c.spouseObjections = c.spouseObjections.filter((x) => x !== id);
           }
-          draw();
-        },
-        onExportPng: () => {
-          exportSpouseSheetPng(getState(), c.briefHeroIdx, c.spouseObjections).catch(() => {});
-        },
-        onExportPdf: () => {
-          exportSpouseSheetPdf(getState(), c.briefHeroIdx, c.spouseObjections);
-        },
-        onClose: () => backdrop.classList.add("hidden"),
-      });
-    };
-    draw();
+        } else {
+          c.spouseObjections = [...c.spouseObjections, id].slice(-2);
+        }
+        renderSpouseInto(host, opts);
+      },
+      onExportPng: () => {
+        exportSpouseSheetPng(getState(), c.briefHeroIdx, c.spouseObjections).catch(() => {});
+      },
+      onExportPdf: () => {
+        exportSpouseSheetPdf(getState(), c.briefHeroIdx, c.spouseObjections);
+      },
+      onBackToMatrix: opts.onBackToMatrix,
+    });
   }
 
   function resetOnOpenPresent(): void {
@@ -223,7 +220,7 @@ export function createClarityController(getState: () => ProposalState) {
     applyMatrixDecorations,
     renderSpotlightCard,
     renderBriefInto,
-    openSpouseModal,
+    renderSpouseInto,
     resetOnOpenPresent,
     defaultHeroIdx,
   };

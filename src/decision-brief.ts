@@ -87,6 +87,9 @@ export interface DecisionBriefData {
   allObjections: ObjectionQA[];
   defaultObjectionIds: ObjectionId[];
   selectedObjections: ObjectionQA[];
+  briefIntroLine: string;
+  spouseGreeting: string;
+  spouseWhyShortlisted: string;
   nextStepPrompt: string;
   disclaimer: string;
 }
@@ -573,7 +576,7 @@ export function buildSpotlightDelta(
 
   if (visible.options.length >= 2) {
     visible.matrix_rows.forEach((row) => {
-      if (row.merge_same) {
+      if (row.merge_same || /\bbalancer\b/i.test(row.label)) {
         sameRowCount++;
         return;
       }
@@ -910,13 +913,31 @@ export function buildDecisionBrief(
     .slice(0, 2);
 
   const advisorShort = noEmDash(state.advisor_name || (isBm ? "Perunding" : "Advisor"));
+  const clientSafe = noEmDash(state.client_name || (isBm ? "Pelanggan" : "Client"));
+  const planSafe = noEmDash(hero?.plan_name || state.plan_name || "Great Eastern Plan");
+  const heroLabelSafe = noEmDash(hero?.label || "Option 1");
   const optLabels = visible.options
     .slice(0, 3)
     .map((o) => noEmDash(o.label).split(" - ")[0].trim())
     .join(" / ");
+  const briefIntroLine = isBm
+    ? `Jika ujian berlaku esok, ini cara ${planSafe} melindungi ${clientSafe} dan keluarga.`
+    : `If life interrupts tomorrow, here is how ${planSafe} steps in for ${clientSafe}.`;
+  const spouseGreeting = isBm
+    ? `Hai - ${clientSafe} dan saya telah menyemak beberapa pilihan hari ini untuk melindungi keluarga. Ini ringkasan 1 minit tentang pilihan yang disenarai pendek supaya anda berdua boleh berbincang dengan tenang.`
+    : `Hi - ${clientSafe} and I walked through a few options today to protect the household. Here is a 1-minute summary of what was shortlisted and why, so you both can decide comfortably together.`;
+  const topStrength = strengths[0];
+  const primaryHighlight = topStrength
+    ? `${topStrength.title} (${topStrength.headline})`
+    : isBm
+      ? "perlindungan asas keluarga"
+      : "core family protection";
+  const spouseWhyShortlisted = isBm
+    ? `Disenarai pendek: ${heroLabelSafe} pada RM${dailyMyr}/hari (${fmtRm(monthlyMyr)}/bln) untuk mengunci ${primaryHighlight} dengan selesa mengikut aliran tunai bulanan.`
+    : `Shortlisted ${heroLabelSafe} at RM${dailyMyr}/day (${fmtRm(monthlyMyr)}/mo) to lock ${primaryHighlight} comfortably within monthly cashflow.`;
   const nextStepPrompt = isBm
-    ? `Balas ${optLabels || "pilihan anda"} atau hantar 1 soalan kepada ${advisorShort} sebelum membuat keputusan.`
-    : `Reply ${optLabels || "your preferred option"}, or send ${advisorShort} 1 question before deciding.`;
+    ? `Balas ${optLabels || "pilihan anda"} atau hantar 1 soalan kepada ${advisorShort} bila-bila masa - tiada tekanan.`
+    : `Reply ${optLabels || "your preferred option"}, or send ${advisorShort} 1 question anytime - zero pressure.`;
 
   const disclaimer = noEmDash(
     isBm
@@ -927,13 +948,13 @@ export function buildDecisionBrief(
   return {
     lang: state.doc_lang ?? "en",
     productLine: state.product_line,
-    clientName: noEmDash(state.client_name || (isBm ? "Pelanggan" : "Client")),
+    clientName: clientSafe,
     clientAge: state.age ?? "",
     advisorName: advisorShort,
     agencyPhone: noEmDash(state.agency_phone || ""),
-    planName: noEmDash(hero?.plan_name || state.plan_name || "Great Eastern Plan"),
+    planName: planSafe,
     heroIdx,
-    heroLabel: noEmDash(hero?.label || "Option 1"),
+    heroLabel: heroLabelSafe,
     monthlyMyr,
     annualMyr,
     dailyMyr,
@@ -945,6 +966,9 @@ export function buildDecisionBrief(
     allObjections: bank.all,
     defaultObjectionIds: bank.defaults,
     selectedObjections,
+    briefIntroLine,
+    spouseGreeting,
+    spouseWhyShortlisted,
     nextStepPrompt,
     disclaimer,
   };

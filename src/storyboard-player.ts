@@ -1,6 +1,15 @@
-import { fmtRm } from "./proposal-renderer";
+import { fmtRm, visibleProposal } from "./proposal-renderer";
 import { renderStorySketch } from "./story-art";
-import { buildEmotionalStory, type EmotionalStoryData, type StoryPriorityId } from "./storyboard-model";
+import {
+  buildEmotionalStory,
+  computeBillImpact,
+  detectBillIcon,
+  getBillPresets,
+  renderBillIconSvg,
+  type BillLineItem,
+  type EmotionalStoryData,
+  type StoryPriorityId,
+} from "./storyboard-model";
 import type { ProposalState } from "./types";
 
 function esc(v: unknown): string {
@@ -11,12 +20,140 @@ function esc(v: unknown): string {
     .replace(/>/g, "&gt;");
 }
 
-// Step 0 = Priority Picker (client chooses what matters most -> self-persuasion!)
-// Steps 1..4 = 4 tailored emotional story frames -> Curiosity Bridge into Matrix
+function renderBillFrameHtml(
+  data: EmotionalStoryData,
+  state: ProposalState,
+  billItems: BillLineItem[],
+  activePresetId: string,
+  dirClass: string,
+): string {
+  const isBm = data.lang === "bm";
+  const visible = visibleProposal(state);
+  const heroOpt = visible.options[data.heroIndex] || visible.options[0];
+  const presets = getBillPresets(data.activePriority, data.lang);
+  const impact = computeBillImpact(data.activePriority, billItems, heroOpt, visible, data.heroIndex);
+
+  const billHeading =
+    data.activePriority === "hospital_savings"
+      ? isBm
+        ? "Contoh Bil Hospital Swasta"
+        : "Sample Private Hospital Bill"
+      : data.activePriority === "income_recovery"
+        ? isBm
+          ? "Bil Bulanan Semasa Pemulihan (24 Bln)"
+          : "Monthly Bills During Recovery (24 Mo)"
+        : isBm
+          ? "Bil Bulanan Rumah Tangga (5 Thn)"
+          : "Monthly Household Bills (5 Yr)";
+
+  const totalLabel =
+    impact.mode === "invoice"
+      ? isBm
+        ? "Jumlah Bil"
+        : "Total Bill"
+      : isBm
+        ? "Jumlah Sebulan"
+        : "Monthly Total";
+
+  const exposureLabel =
+    impact.mode === "invoice"
+      ? fmtRm(impact.exposureTargetMyr)
+      : isBm
+        ? `${fmtRm(impact.exposureTargetMyr)} (${impact.windowMonths} bln)`
+        : `${fmtRm(impact.exposureTargetMyr)} (${impact.windowMonths} mo)`;
+
+  const runwayLine =
+    impact.mode === "runway" && impact.monthlyOrInvoiceTotal > 0
+      ? isBm
+        ? `Tahan ${impact.monthsCovered} bulan (${(impact.monthsCovered / 12).toFixed(1)} tahun)`
+        : `Covers ${impact.monthsCovered} months (${(impact.monthsCovered / 12).toFixed(1)} yrs)`
+      : isBm
+        ? `${impact.pct}% daripada jumlah bil ini`
+        : `${impact.pct}% of this bill covered`;
+
+  return `<div class="sb-scene sb-story-card sb-bill-scene ${dirClass}" data-step="2">
+    <div class="sb-kicker">${esc(data.contrastKicker)}</div>
+    <div class="sb-bill-layout">
+      <!-- LEFT: Interactive Mock-Up Bill Receipt -->
+      <section class="sb-bill-receipt" aria-label="${esc(billHeading)}">
+        <div class="sb-bill-head">
+          <strong>${esc(billHeading)}</strong>
+          <div class="sb-preset-chips">
+            ${presets
+              .map(
+                (p) =>
+                  `<button type="button" class="sb-preset-chip ${activePresetId === p.id ? "is-active" : ""}" data-sb-preset="${p.id}">${esc(p.label)}</button>`,
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <ul class="sb-bill-list">
+          ${billItems
+            .map(
+              (item) => `<li class="sb-bill-row" data-bill-id="${esc(item.id)}">
+                <span class="sb-bill-icon-wrap">${renderBillIconSvg(detectBillIcon(item.label))}</span>
+                <span class="sb-bill-lbl">${esc(item.label)}</span>
+                <strong class="sb-bill-amt">${fmtRm(item.amountMyr)}</strong>
+                <button type="button" class="sb-bill-del" data-sb-del="${esc(item.id)}" aria-label="Remove ${esc(item.label)}">&times;</button>
+              </li>`,
+            )
+            .join("")}
+        </ul>
+
+        <div class="sb-bill-total-row">
+          <span>${esc(totalLabel)}</span>
+          <strong>${fmtRm(impact.monthlyOrInvoiceTotal)}</strong>
+        </div>
+
+        <div class="sb-bill-add">
+          <span id="sb-custom-icon-preview" class="sb-bill-icon-wrap">${renderBillIconSvg("receipt")}</span>
+          <input type="text" id="sb-custom-label" placeholder="${isBm ? "Tambah bil (cth. Taska, Kereta)" : "Add bill (e.g. Daycare, Car, MRI)"}" />
+          <input type="number" id="sb-custom-amt" min="0" step="50" placeholder="RM" />
+          <button type="button" id="sb-custom-add-btn" class="sb-add-btn">+</button>
+        </div>
+      </section>
+
+      <!-- RIGHT: Side-by-Side Calculation Cards -->
+      <section class="sb-calc-stack">
+        <div class="sb-calc-target">
+          <span>${isBm ? "Anggaran Keperluan" : "Estimated Need"}</span>
+          <strong>${esc(exposureLabel)}</strong>
+        </div>
+
+        <div class="sb-contrast-box sb-contrast-without">
+          <span class="sb-c-badge sb-c-warn">${esc(data.withoutBadge)}</span>
+          <div class="sb-calc-nums">
+            <strong>${isBm ? "RM0 dilindungi" : "RM0 covered"}</strong>
+            <span class="sb-shortfall-red">${isBm ? "Jurang" : "Shortfall"}: ${fmtRm(impact.exposureTargetMyr)}</span>
+          </div>
+          <p>${esc(impact.withoutShortfallLabel)}</p>
+        </div>
+
+        <div class="sb-contrast-box sb-contrast-with">
+          <span class="sb-c-badge sb-c-good">${esc(data.withBadge)}</span>
+          <div class="sb-calc-nums">
+            <strong>${fmtRm(impact.coveredMyr)} ${isBm ? "dilindungi" : "covered"}</strong>
+            <span class="sb-runway-tag">${esc(runwayLine)}</span>
+          </div>
+          <div class="sb-calc-bar"><span style="width:${impact.pct}%"></span></div>
+          <p>${esc(impact.withShortfallLabel)} · <span class="sb-src-note">${esc(impact.coverSourceLabel)}</span></p>
+          ${impact.fallbackNote ? `<p class="sb-fallback-note">${esc(impact.fallbackNote)}</p>` : ""}
+        </div>
+
+        ${impact.compareHint ? `<div class="sb-compare-hint">${esc(impact.compareHint)}</div>` : ""}
+      </section>
+    </div>
+  </div>`;
+}
+
+// Step 0 = Priority Picker
+// Steps 1..4 = Story Frames (Step 2 = Interactive Mock-Up Bill & Side-by-Side Math)
 export function renderEmotionalStepHtml(
   data: EmotionalStoryData,
   stepIdx: number,
   dir: "next" | "prev" = "next",
+  billOpts?: { state: ProposalState; items: BillLineItem[]; activePresetId: string },
 ): string {
   const isBm = data.lang === "bm";
   const dirClass = dir === "prev" ? "sb-dir-prev" : "sb-dir-next";
@@ -29,7 +166,7 @@ export function renderEmotionalStepHtml(
           ? `${esc(data.clientName)}, jika ujian berlaku tahun depan, perkara mana paling merisaukan anda?`
           : `${esc(data.clientName)}, if life threw a curveball next year, what would worry you most?`
       }</h2>
-      <p class="sb-minimal-sub">${isBm ? "Pilih satu untuk lihat ceritanya." : "Tap one - no right or wrong answer."}</p>
+      <p class="sb-minimal-sub">${isBm ? "Pilih satu untuk lihat simulasinya." : "Tap one - no right or wrong answer."}</p>
       <div class="sb-choice-grid">
         ${data.choices
           .map(
@@ -60,6 +197,9 @@ export function renderEmotionalStepHtml(
   }
 
   if (stepIdx === 2) {
+    if (billOpts) {
+      return renderBillFrameHtml(data, billOpts.state, billOpts.items, billOpts.activePresetId, dirClass);
+    }
     return `<div class="sb-scene sb-story-card ${dirClass}" data-step="2">
       <div class="sb-kicker">${esc(data.contrastKicker)}</div>
       <div class="sb-story-art-wide">${renderStorySketch(data.contrastArt)}</div>
@@ -87,7 +227,7 @@ export function renderEmotionalStepHtml(
       </div>
       <div class="sb-reframe-divider"></div>
       <div class="sb-reframe-daily">
-        <span class="sb-daily-pill">RM ${esc(data.dailyMyr)} / ${isBm ? "hari" : "day"}</span>
+        <span class="sb-daily-pill">RM${esc(data.dailyMyr)} / ${isBm ? "hari" : "day"}</span>
         <span class="sb-daily-mo">${fmtRm(data.monthlyMyr)}/${isBm ? "bulan" : "month"}</span>
       </div>
       <h3 class="sb-reframe-line">${esc(data.reframeDailyLine)}</h3>
@@ -95,7 +235,6 @@ export function renderEmotionalStepHtml(
     </div>`;
   }
 
-  // Step 4: The Curiosity Bridge (Zeigarnik Open Loop -> Matrix with glowing rows)
   return `<div class="sb-scene sb-story-card ${dirClass}" data-step="4">
     <div class="sb-kicker">${isBm ? "SEMAK DENGAN TENANG" : "SEE IT ON PAPER"}</div>
     <h2 class="sb-story-headline">${esc(data.bridgeQuestion)}</h2>
@@ -120,12 +259,28 @@ export function createStoryboardController(
 ): StoryboardController {
   let active = false;
   let currentState: ProposalState | null = null;
-  let stepIdx = 0; // 0 = Priority Picker, 1..4 = Story Frames
+  let stepIdx = 0;
   let chosenPriority: StoryPriorityId | undefined = undefined;
   let heroOverride: number | undefined = undefined;
   let lastDir: "next" | "prev" = "next";
   let autoPlay = false;
   let autoTimer: number | null = null;
+
+  // Per-priority bill state (preserves custom items while switching options!)
+  let billItemsByPriority: Partial<Record<StoryPriorityId, BillLineItem[]>> = {};
+  let activePresetByPriority: Partial<Record<StoryPriorityId, string>> = {};
+
+  function getActiveBillState(priority: StoryPriorityId, lang: "en" | "bm"): { items: BillLineItem[]; presetId: string } {
+    const existing = billItemsByPriority[priority];
+    if (existing && existing.length > 0) {
+      return { items: existing, presetId: activePresetByPriority[priority] || "" };
+    }
+    const presets = getBillPresets(priority, lang);
+    const defaultPreset = presets[1] || presets[0];
+    billItemsByPriority[priority] = defaultPreset.items.map((x) => ({ ...x }));
+    activePresetByPriority[priority] = defaultPreset.id;
+    return { items: billItemsByPriority[priority]!, presetId: defaultPreset.id };
+  }
 
   function stopAuto(): void {
     autoPlay = false;
@@ -152,7 +307,7 @@ export function createStoryboardController(
         stopAuto();
         render();
       }
-    }, 5000);
+    }, 5500);
     render();
   }
 
@@ -160,6 +315,7 @@ export function createStoryboardController(
     if (!active || !currentState) return;
     const data = buildEmotionalStory(currentState, chosenPriority, heroOverride);
     const isBm = data.lang === "bm";
+    const billState = getActiveBillState(data.activePriority, data.lang);
 
     const optPills =
       stepIdx > 0 && data.ghostOptions.length > 1
@@ -167,7 +323,7 @@ export function createStoryboardController(
             ${data.ghostOptions
               .map(
                 (o) =>
-                  `<button type="button" class="sb-opt-pill ${o.isHero ? "active" : ""}" data-sb-hero="${o.index}">${esc(o.label)}${o.isRecommended ? " ★" : ""}</button>`,
+                  `<button type="button" class="sb-opt-pill ${o.isHero ? "active" : ""}" data-sb-hero="${o.index}">${esc(o.label.split(" - ")[0].trim())}${o.isRecommended ? " ★" : ""}</button>`,
               )
               .join("")}
           </div>`
@@ -184,21 +340,25 @@ export function createStoryboardController(
       </div>
       ${optPills}
       <div class="sb-viewport">
-        ${renderEmotionalStepHtml(data, stepIdx, lastDir)}
+        ${renderEmotionalStepHtml(data, stepIdx, lastDir, {
+          state: currentState,
+          items: billState.items,
+          activePresetId: billState.presetId,
+        })}
       </div>
       ${
         stepIdx > 0
           ? `<div class="sb-inline-nav">
-              <button type="button" class="ph-btn" data-sb-nav="prev">← ${isBm ? "Sebelum" : "Back"}</button>
-              <button type="button" class="ph-btn ${autoPlay ? "sb-auto-on" : ""}" data-sb-nav="autoplay">${autoPlay ? (isBm ? "⏸ Jeda" : "⏸ Pause") : isBm ? "▶ Auto-Main" : "▶ Auto-Play"}</button>
+              <button type="button" class="ph-btn" data-sb-nav="prev">&larr; ${isBm ? "Sebelum" : "Back"}</button>
+              <button type="button" class="ph-btn ${autoPlay ? "sb-auto-on" : ""}" data-sb-nav="autoplay">${autoPlay ? (isBm ? "Pause" : "Pause") : isBm ? "Auto-Main" : "Auto-Play"}</button>
               <button type="button" class="ph-btn ph-next" data-sb-nav="next">${
                 stepIdx === 4
                   ? isBm
-                    ? "Lihat Jadual →"
-                    : "Open Table →"
+                    ? "Lihat Jadual ->"
+                    : "Open Table ->"
                   : isBm
-                    ? "Seterusnya →"
-                    : "Next →"
+                    ? "Seterusnya ->"
+                    : "Next ->"
               }</button>
             </div>`
           : ""
@@ -232,6 +392,72 @@ export function createStoryboardController(
         render();
       });
     });
+
+    // Bill preset chips
+    hostEl.querySelectorAll<HTMLButtonElement>("[data-sb-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopAuto();
+        const presetId = btn.dataset.sbPreset || "";
+        const preset = getBillPresets(data.activePriority, data.lang).find((p) => p.id === presetId);
+        if (preset) {
+          billItemsByPriority[data.activePriority] = preset.items.map((x) => ({ ...x }));
+          activePresetByPriority[data.activePriority] = preset.id;
+          render();
+        }
+      });
+    });
+
+    // Remove bill line item
+    hostEl.querySelectorAll<HTMLButtonElement>("[data-sb-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopAuto();
+        const id = btn.dataset.sbDel;
+        const list = billItemsByPriority[data.activePriority] || [];
+        billItemsByPriority[data.activePriority] = list.filter((item) => item.id !== id);
+        activePresetByPriority[data.activePriority] = "";
+        render();
+      });
+    });
+
+    // Custom bill input with live auto-detected icon preview
+    const customLabel = hostEl.querySelector<HTMLInputElement>("#sb-custom-label");
+    const customAmt = hostEl.querySelector<HTMLInputElement>("#sb-custom-amt");
+    const iconPreview = hostEl.querySelector<HTMLElement>("#sb-custom-icon-preview");
+    const addBtn = hostEl.querySelector<HTMLButtonElement>("#sb-custom-add-btn");
+
+    const addCustomItem = () => {
+      if (!customLabel || !customAmt) return;
+      const lbl = customLabel.value.trim();
+      const amt = Math.round(Number(customAmt.value));
+      if (!lbl || !Number.isFinite(amt) || amt <= 0) return;
+      stopAuto();
+      const list = billItemsByPriority[data.activePriority] || [];
+      list.push({ id: `c-${Date.now()}`, label: lbl, amountMyr: amt });
+      billItemsByPriority[data.activePriority] = list;
+      activePresetByPriority[data.activePriority] = "";
+      render();
+    };
+
+    customLabel?.addEventListener("focus", stopAuto);
+    customAmt?.addEventListener("focus", stopAuto);
+    customLabel?.addEventListener("input", () => {
+      if (iconPreview) {
+        iconPreview.innerHTML = renderBillIconSvg(detectBillIcon(customLabel.value));
+      }
+    });
+    customAmt?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addCustomItem();
+      }
+    });
+    customLabel?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        customAmt?.focus();
+      }
+    });
+    addBtn?.addEventListener("click", addCustomItem);
 
     hostEl.querySelector<HTMLButtonElement>("[data-sb-nav='prev']")?.addEventListener("click", () => {
       stopAuto();
@@ -271,6 +497,8 @@ export function createStoryboardController(
 
   document.addEventListener("keydown", (e) => {
     if (!active || !currentState) return;
+    const tag = (document.activeElement?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.key === "ArrowRight") {
       stopAuto();
       if (stepIdx < 4) {
@@ -301,6 +529,8 @@ export function createStoryboardController(
     "touchend",
     (e) => {
       if (!active || !currentState || stepIdx === 0) return;
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea") return;
       const dx = (e.changedTouches[0]?.clientX ?? 0) - swipeX;
       if (Math.abs(dx) < 55) return;
       stopAuto();
@@ -324,6 +554,8 @@ export function createStoryboardController(
       stepIdx = 0;
       chosenPriority = undefined;
       heroOverride = undefined;
+      billItemsByPriority = {};
+      activePresetByPriority = {};
       lastDir = "next";
       stopAuto();
       render();

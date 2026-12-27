@@ -1321,7 +1321,7 @@ function classifyRiderBucket(
   isConv: boolean,
 ): { key: string; label: string; catalogId?: string; unmapped?: boolean } | null {
   const n = String(name || "").toLowerCase();
-  if (/^total\b|^basic plan\b/i.test(n)) return null;
+  if (/^total\b|^basic plan\b|\bbalancer\b/i.test(n)) return null;
   if (/early\s+lifetime|\bt\s*elci\b|early\s+critical/i.test(n)) {
     return { key: "early_ci", label: "Early Critical Illness (Multi-Claim)", catalogId: "early_lci" };
   }

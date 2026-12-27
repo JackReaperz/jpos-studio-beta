@@ -369,30 +369,45 @@ function updateSpotlight(): void {
   updateBridgeBanner();
 }
 
-function setPreviewClarityMode(mode: "matrix" | "brief"): void {
+function setPreviewClarityMode(mode: "matrix" | "brief" | "spouse"): void {
   clarity.state.previewMode = mode;
   const sheetWrap = el("tab-sheet-wrap");
   const briefHost = el("preview-brief-host");
+  const spouseHost = el("preview-spouse-host");
   const briefBtn = el("btn-preview-brief");
-  const isBrief = mode === "brief" && activeTab === "sheet";
-  if (activeTab === "sheet") {
-    sheetWrap.classList.toggle("hidden", isBrief);
-    briefHost?.classList.toggle("hidden", !isBrief);
-  } else {
-    briefHost?.classList.add("hidden");
-  }
+  const spouseBtn = el("btn-preview-spouse");
+  const onSheetTab = activeTab === "sheet";
+  const showBrief = onSheetTab && mode === "brief";
+  const showSpouse = onSheetTab && mode === "spouse";
+  const showMatrix = onSheetTab && mode === "matrix";
+
+  sheetWrap.classList.toggle("hidden", !showMatrix);
+  briefHost?.classList.toggle("hidden", !showBrief);
+  spouseHost?.classList.toggle("hidden", !showSpouse);
+
   if (briefBtn) {
     briefBtn.classList.toggle("is-active", mode === "brief");
     briefBtn.setAttribute("aria-pressed", String(mode === "brief"));
   }
-  if (isBrief) {
+  if (spouseBtn) {
+    spouseBtn.classList.toggle("is-active", mode === "spouse");
+    spouseBtn.setAttribute("aria-pressed", String(mode === "spouse"));
+  }
+
+  if (showBrief) {
     el("sheet-overflow").hidden = true;
     clarity.renderBriefInto(briefHost, {
       compactMode: true,
-      onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+      onOpenSpouse: () => setPreviewClarityMode("spouse"),
       onBackToMatrix: () => setPreviewClarityMode("matrix"),
     });
-  } else if (activeTab === "sheet") {
+  } else if (showSpouse) {
+    el("sheet-overflow").hidden = true;
+    clarity.renderSpouseInto(spouseHost, {
+      compactMode: true,
+      onBackToMatrix: () => setPreviewClarityMode("matrix"),
+    });
+  } else if (showMatrix) {
     scaleSheetToViewport();
     updateSpotlight();
   }
@@ -402,10 +417,12 @@ function setPresentViewMode(mode: PresentViewMode): void {
   clarity.state.presentMode = mode;
   const sbHost = el("present-storyboard-host");
   const briefHost = el("present-brief-host");
+  const spouseHost = el("present-spouse-host");
   const stage = el("present-stage");
   const btnMatrix = el("btn-present-matrix");
   const btnBrief = el("btn-present-brief");
   const btnStory = el("btn-present-storyboard");
+  const btnSpouse = el("btn-present-spouse");
 
   if (!storyboardCtrl) {
     storyboardCtrl = createStoryboardController(sbHost, (heroColIdx, rows) => {
@@ -419,13 +436,16 @@ function setPresentViewMode(mode: PresentViewMode): void {
 
   const isStory = mode === "storyboard";
   const isBrief = mode === "brief";
+  const isSpouse = mode === "spouse";
   const isMatrix = mode === "matrix";
   sbHost.classList.toggle("hidden", !isStory);
   briefHost?.classList.toggle("hidden", !isBrief);
+  spouseHost?.classList.toggle("hidden", !isSpouse);
   stage.classList.toggle("hidden", !isMatrix);
   btnMatrix?.classList.toggle("is-active", isMatrix);
   btnBrief?.classList.toggle("is-active", isBrief);
   btnStory?.classList.toggle("is-active", isStory);
+  btnSpouse?.classList.toggle("is-active", isSpouse);
 
   if (isStory) {
     el("present-daily").hidden = true;
@@ -438,7 +458,17 @@ function setPresentViewMode(mode: PresentViewMode): void {
       el("present-bridge-banner")?.classList.add("hidden");
       clarity.renderBriefInto(briefHost, {
         compactMode: false,
-        onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+        onOpenSpouse: () => setPresentViewMode("spouse"),
+        onBackToMatrix: () => {
+          setPresentViewMode("matrix");
+          renderPresentSheet();
+        },
+      });
+    } else if (isSpouse) {
+      el("present-daily").hidden = true;
+      el("present-bridge-banner")?.classList.add("hidden");
+      clarity.renderSpouseInto(spouseHost, {
+        compactMode: false,
         onBackToMatrix: () => {
           setPresentViewMode("matrix");
           renderPresentSheet();
@@ -460,7 +490,17 @@ function renderPresentSheet(): void {
   if (clarity.state.presentMode === "brief") {
     clarity.renderBriefInto(el("present-brief-host"), {
       compactMode: false,
-      onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+      onOpenSpouse: () => setPresentViewMode("spouse"),
+      onBackToMatrix: () => {
+        setPresentViewMode("matrix");
+        renderPresentSheet();
+      },
+    });
+    return;
+  }
+  if (clarity.state.presentMode === "spouse") {
+    clarity.renderSpouseInto(el("present-spouse-host"), {
+      compactMode: false,
       onBackToMatrix: () => {
         setPresentViewMode("matrix");
         renderPresentSheet();
@@ -490,7 +530,6 @@ function renderPresentSheet(): void {
 function openPresentMode(): void {
   el("more-menu").removeAttribute("open");
   clarity.resetOnOpenPresent();
-  el("spouse-modal")?.classList.add("hidden");
   const overlay = el("present-overlay");
   overlay.classList.remove("hidden");
   setPresentViewMode("matrix");
@@ -506,7 +545,6 @@ function closePresentMode(): void {
   clarity.clearSpotlight();
   clarity.state.bridgeHighlightRows = [];
   storyboardCtrl?.close();
-  el("spouse-modal")?.classList.add("hidden");
   el("present-bridge-banner")?.classList.add("hidden");
   updateSpotlight();
   if (presentPanzoom) {
@@ -551,10 +589,15 @@ function renderPreview(): void {
 
   el("tab-sheet").innerHTML = buildSummarySheetHtml(state);
   scaleSheetToViewport();
-  if (clarity.state.previewMode === "brief" && activeTab === "sheet") {
+  if (activeTab === "sheet" && clarity.state.previewMode === "brief") {
     clarity.renderBriefInto(el("preview-brief-host"), {
       compactMode: true,
-      onOpenSpouse: () => clarity.openSpouseModal(el("spouse-modal")),
+      onOpenSpouse: () => setPreviewClarityMode("spouse"),
+      onBackToMatrix: () => setPreviewClarityMode("matrix"),
+    });
+  } else if (activeTab === "sheet" && clarity.state.previewMode === "spouse") {
+    clarity.renderSpouseInto(el("preview-spouse-host"), {
+      compactMode: true,
       onBackToMatrix: () => setPreviewClarityMode("matrix"),
     });
   } else {
@@ -1271,8 +1314,15 @@ el("btn-preview-brief")?.addEventListener("click", () => {
   }
   setPreviewClarityMode(clarity.state.previewMode === "brief" ? "matrix" : "brief");
 });
-el("btn-preview-spouse")?.addEventListener("click", () => clarity.openSpouseModal(el("spouse-modal")));
-el("btn-present-spouse")?.addEventListener("click", () => clarity.openSpouseModal(el("spouse-modal")));
+el("btn-preview-spouse")?.addEventListener("click", () => {
+  if (activeTab !== "sheet") {
+    document.querySelector<HTMLButtonElement>('.tab-btn[data-tab="sheet"]')?.click();
+  }
+  setPreviewClarityMode(clarity.state.previewMode === "spouse" ? "matrix" : "spouse");
+});
+el("btn-present-spouse")?.addEventListener("click", () => {
+  setPresentViewMode("spouse");
+});
 el("btn-clear-bridge")?.addEventListener("click", () => {
   clarity.state.bridgeHighlightRows = [];
   updateSpotlight();
@@ -1321,11 +1371,6 @@ el("btn-quick-edit")?.addEventListener("click", () => {
 
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  const spouse = el("spouse-modal");
-  if (spouse && !spouse.classList.contains("hidden")) {
-    spouse.classList.add("hidden");
-    return;
-  }
   if (!el("present-overlay").classList.contains("hidden")) {
     closePresentMode();
   }
@@ -1547,12 +1592,16 @@ document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
     activeTab = (btn.dataset.tab as "sheet" | "poster" | "pitch") || "sheet";
     document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
     const showBrief = activeTab === "sheet" && clarity.state.previewMode === "brief";
-    el("tab-sheet-wrap").classList.toggle("hidden", activeTab !== "sheet" || showBrief);
+    const showSpouse = activeTab === "sheet" && clarity.state.previewMode === "spouse";
+    el("tab-sheet-wrap").classList.toggle("hidden", activeTab !== "sheet" || showBrief || showSpouse);
     el("preview-brief-host")?.classList.toggle("hidden", !showBrief);
-    if (activeTab !== "sheet" || showBrief) el("sheet-overflow").hidden = true;
+    el("preview-spouse-host")?.classList.toggle("hidden", !showSpouse);
+    if (activeTab !== "sheet" || showBrief || showSpouse) el("sheet-overflow").hidden = true;
     el("tab-poster").classList.toggle("hidden", activeTab !== "poster");
     el("tab-pitch").classList.toggle("hidden", activeTab !== "pitch");
-    if (activeTab === "sheet" && !showBrief) scaleSheetToViewport();
+    if (activeTab === "sheet" && !showBrief && !showSpouse) scaleSheetToViewport();
+    if (showBrief) setPreviewClarityMode("brief");
+    if (showSpouse) setPreviewClarityMode("spouse");
   });
 });
 

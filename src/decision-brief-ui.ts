@@ -7,6 +7,7 @@ import {
   type PlanStrengthCard,
 } from "./decision-brief";
 import { download } from "./download";
+import { resolveOptionDisplayLabels } from "./mpos-parser";
 import { fmtRm, preparePrintRoot, visibleProposal } from "./proposal-renderer";
 import type { ProposalState } from "./types";
 
@@ -59,7 +60,7 @@ export function buildSpotlightChipsHtml(
     : `${esc(delta.targetLabel)} · Est. RM${esc(delta.dailyStr)}/day`;
 
   const compareSelectHtml = hasMultiple
-    ? `<button type="button" class="sp-vs-pill" data-spotlight-cycle="1" title="${isBm ? "Tukar opsyen perbandingan" : "Cycle comparison baseline"}">vs ${esc(delta.baselineLabel.split(" - ")[0].trim())} &#8644;</button>`
+    ? `<button type="button" class="sp-vs-pill" data-spotlight-cycle="1" title="${isBm ? "Tukar opsyen perbandingan" : "Cycle comparison baseline"}">vs ${esc(delta.baselineLabel)} &#8644;</button>`
     : "";
 
   const priceChipHtml =
@@ -106,11 +107,12 @@ export function renderFloatingDiffCard(
   const isBm = diff.lang === "bm";
   host.classList.remove("hidden");
 
+  const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   const optsHtml = (selected: number) =>
     visible.options
       .map(
         (o, i) =>
-          `<option value="${i}" ${i === selected ? "selected" : ""}>${esc(o.label.split(" - ")[0].trim())} (${esc(fmtRm(o.monthly_myr))})</option>`,
+          `<option value="${i}" ${i === selected ? "selected" : ""}>${esc(displayLabels[i] || o.label)} (${esc(fmtRm(o.monthly_myr))})</option>`,
       )
       .join("");
 
@@ -422,6 +424,7 @@ export function renderLifeBriefView(
   callbacks: LifeBriefCallbacks,
 ): void {
   const visible = visibleProposal(state);
+  const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   const brief = buildDecisionBrief(state, heroIdx);
   const isBm = brief.lang === "bm";
   const hasMultiple = visible.options.length >= 2;
@@ -449,7 +452,7 @@ export function renderLifeBriefView(
                 .map(
                   (o, i) =>
                     `<button type="button" class="lb-opt-pill ${i === brief.heroIdx ? "is-active" : ""}" data-lb-opt="${i}">
-                      ${esc(o.label.split(" - ")[0].trim())}${o.recommended ? " ★" : ""} · ${esc(fmtRm(o.monthly_myr))}
+                      ${esc(displayLabels[i] || o.label)}${o.recommended ? " ★" : ""} · ${esc(fmtRm(o.monthly_myr))}
                     </button>`,
                 )
                 .join("")}
@@ -532,6 +535,7 @@ export function renderSpousePageView(
   },
 ): void {
   const visible = visibleProposal(state);
+  const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   const brief = buildDecisionBrief(state, heroIdx, selectedObjections);
   const isBm = brief.lang === "bm";
   const activeIds = brief.selectedObjections.map((o) => o.id);
@@ -559,7 +563,7 @@ export function renderSpousePageView(
                 ${visible.options
                   .map(
                     (o, i) =>
-                      `<button type="button" class="pm-chip ${i === brief.heroIdx ? "is-active" : ""}" data-sp-opt="${i}">${esc(o.label.split(" - ")[0].trim())}</button>`,
+                      `<button type="button" class="pm-chip ${i === brief.heroIdx ? "is-active" : ""}" data-sp-opt="${i}">${esc(displayLabels[i] || o.label)}</button>`,
                   )
                   .join("")}
               </div>

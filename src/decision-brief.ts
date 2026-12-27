@@ -1,5 +1,6 @@
 import { Decimal } from "decimal.js";
 import { dailyEstimate } from "./money";
+import { resolveOptionDisplayLabels } from "./mpos-parser";
 import { fmtRm, getTerminology, visibleProposal } from "./proposal-renderer";
 import type { DocLang, OptionItem, ProposalState } from "./types";
 
@@ -750,12 +751,13 @@ export function buildSpotlightDelta(
     if (chips.length >= 4) break;
   }
 
+  const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   return {
     lang: state.doc_lang ?? "en",
     targetIdx: safeTarget,
     baselineIdx: safeBase,
-    targetLabel: noEmDash(targetOpt.label),
-    baselineLabel: noEmDash(baseOpt.label),
+    targetLabel: noEmDash(displayLabels[safeTarget] || targetOpt.label),
+    baselineLabel: noEmDash(displayLabels[safeBase] || baseOpt.label),
     monthlyMyr: tMonthly,
     dailyStr,
     monthlyDiffMyr,
@@ -971,12 +973,13 @@ export function buildSemanticDiff(
     if (rows.length >= 6) break;
   }
 
+  const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   return {
     lang: state.doc_lang ?? "en",
     fromIdx,
     toIdx,
-    fromLabel: noEmDash(fromOpt.label),
-    toLabel: noEmDash(toOpt.label),
+    fromLabel: noEmDash(displayLabels[fromIdx] || fromOpt.label),
+    toLabel: noEmDash(displayLabels[toIdx] || toOpt.label),
     monthlyFromMyr,
     monthlyToMyr,
     monthlyFromStr: fmtRm(monthlyFromMyr),
@@ -1218,13 +1221,14 @@ export function buildDecisionBrief(
     .filter((o): o is ObjectionQA => Boolean(o))
     .slice(0, 4);
 
+  const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   const advisorShort = noEmDash(state.advisor_name || (isBm ? "Perunding" : "Advisor"));
   const clientSafe = noEmDash(state.client_name || (isBm ? "Pelanggan" : "Client"));
   const planSafe = noEmDash(hero?.plan_name || state.plan_name || "Great Eastern Plan");
-  const heroLabelSafe = noEmDash(hero?.label || "Option 1");
-  const optLabels = visible.options
+  const heroLabelSafe = noEmDash(displayLabels[heroIdx] || hero?.label || "Plan 1");
+  const optLabels = displayLabels
     .slice(0, 3)
-    .map((o) => noEmDash(o.label).split(" - ")[0].trim())
+    .map((lbl) => noEmDash(lbl))
     .join(" / ");
   const briefIntroLine = isBm
     ? `Jika ujian berlaku esok, ini cara ${planSafe} melindungi ${clientSafe} dan keluarga.`

@@ -356,7 +356,7 @@ export function createStoryboardController(
             ${data.ghostOptions
               .map(
                 (o) =>
-                  `<button type="button" class="sb-opt-pill ${o.isHero ? "active" : ""}" data-sb-hero="${o.index}">${esc(o.label.split(" - ")[0].trim())}${o.isRecommended ? " ★" : ""}</button>`,
+                  `<button type="button" class="sb-opt-pill ${o.isHero ? "active" : ""}" data-sb-hero="${o.index}">${esc(o.label)}${o.isRecommended ? " ★" : ""}</button>`,
               )
               .join("")}
           </div>`

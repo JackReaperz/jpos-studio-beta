@@ -14,6 +14,7 @@ import {
   buildProductOptionLabels,
   formatClientName,
   mergeParsedFiles,
+  resolveOptionDisplayLabels,
 } from "../src/mpos-parser";
 import { buildRedactedDebugPayload, isDebugMode, scrubPiiText } from "../src/debug-inspector";
 import { buildNanoBananaPrompt, buildSummarySheetHtml } from "../src/proposal-renderer";
@@ -351,6 +352,19 @@ describe("v4.2.0 PDPA-Safe ?debug=1 Layout Inspector", () => {
 
     const single = mergeParsedFiles([makeSampleQuote({ plan_name: "i-Great Chinta" })])!;
     expect(single.options[0].label).toBe("Chinta");
+
+    // Existing saved drafts with legacy "Option A/B/C/D" labels resolve to concise product names
+    expect(
+      resolveOptionDisplayLabels(
+        [
+          { label: "Option A - i-Great Evo (i-Medi Evolusi)", plan_name: "i-Great Evo (i-Medi Evolusi)" },
+          { label: "Option B - i-Great Evo (i-Medi Signature)", plan_name: "i-Great Evo (i-Medi Signature)" },
+          { label: "Option C - i-Great Nova", plan_name: "i-Great Nova" },
+          { label: "Option D - i-Great Chinta", plan_name: "i-Great Chinta" },
+        ],
+        "Multi-Plan Takaful Comparison",
+      ),
+    ).toEqual(["Evo 1", "Evo 2", "Nova", "Chinta"]);
   });
 
   it("ensures zero em dashes in product-catalog.json and CHANGELOG.md (including v4.2.0)", () => {

@@ -1,6 +1,7 @@
 import { Decimal } from "decimal.js";
 import { extractCiLumpSum } from "./decision-brief";
 import { dailyEstimate } from "./money";
+import { resolveOptionDisplayLabels } from "./mpos-parser";
 import { fmtRm, visibleProposal } from "./proposal-renderer";
 import type { StoryArtKey } from "./story-art";
 import type { DocLang, OptionItem, ProposalState } from "./types";
@@ -593,7 +594,9 @@ export function computeBillImpact(
       }
     });
     if (bestOtherIdx >= 0 && bestOtherAmt !== coverMyr) {
-      const otherLabel = visible.options[bestOtherIdx].label.split(" - ")[0].trim();
+      const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
+      const otherLabel = displayLabels[bestOtherIdx] || visible.options[bestOtherIdx].label;
+      const curLabel = displayLabels[colIdx] || opt.label;
       const diff = bestOtherAmt - coverMyr;
       if (diff > 0) {
         compareHint = isBm
@@ -601,8 +604,8 @@ export function computeBillImpact(
           : `Tap ${otherLabel} above to see +${fmtRm(diff)} more coverage here.`;
       } else {
         compareHint = isBm
-          ? `${opt.label.split(" - ")[0].trim()} memberi +${fmtRm(Math.abs(diff))} lebih perlindungan berbanding ${otherLabel}.`
-          : `${opt.label.split(" - ")[0].trim()} covers +${fmtRm(Math.abs(diff))} more than ${otherLabel} here.`;
+          ? `${curLabel} memberi +${fmtRm(Math.abs(diff))} lebih perlindungan berbanding ${otherLabel}.`
+          : `${curLabel} covers +${fmtRm(Math.abs(diff))} more than ${otherLabel} here.`;
       }
     }
   }
@@ -697,12 +700,14 @@ export function buildEmotionalStory(
   const suggestedPriority = detectSuggestedPriority(visible, hero, heroIndex);
   const activePriority = chosenPriority ?? suggestedPriority;
 
+  const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
+  const heroDisplayLabel = displayLabels[heroIndex] || hero.label;
   const ghostOptions: GhostOptionRef[] = visible.options.map((o, i) => {
     const m = parseMoney(o.monthly_myr);
     const a = parseMoney(o.annual_myr) || m * 12;
     return {
       index: i,
-      label: o.label,
+      label: displayLabels[i] || o.label,
       monthlyMyr: m,
       dailyMyr: dailyEstimate(a) || "0.00",
       isHero: i === heroIndex,
@@ -778,7 +783,7 @@ export function buildEmotionalStory(
   let withoutBadge = isBm ? "TANPA PELAN" : "WITHOUT COVER";
   let withoutHeadline = "";
   let withoutLine = "";
-  let withBadge = isBm ? `DENGAN ${hero.label.toUpperCase()}` : `WITH ${hero.label.toUpperCase()}`;
+  let withBadge = isBm ? `DENGAN ${heroDisplayLabel.toUpperCase()}` : `WITH ${heroDisplayLabel.toUpperCase()}`;
   let withHeadline = "";
   let withLine = "";
   let reframeAnchorLabel = "";
@@ -903,7 +908,7 @@ export function buildEmotionalStory(
     clientName,
     planName,
     heroIndex,
-    heroLabel: hero.label,
+    heroLabel: heroDisplayLabel,
     monthlyMyr,
     annualMyr,
     dailyMyr,

@@ -127,6 +127,61 @@ export function buildProductOptionLabels(items: Array<{ plan_name?: string }>): 
   });
 }
 
+const GENERIC_OPTION_LABEL_RE = /^(?:Option|Pilihan)\s+[A-E1-5](?:\s*-\s*(.*))?$/i;
+const GENERIC_TIER_SUFFIX_RE = /^(?:Core|Plus|Balanced|Enhanced|Max\s*Shield|Teras|Seimbang|Lanjutan|Perisai\s*Maksimum|Plan)$/i;
+
+/**
+ * Resolves concise product-name display labels (e.g. "Evo 1", "Evo 2", "Nova 1", "Chinta")
+ * for Storyboard, Life Brief, Spouse Summary, Plan Difference, and WhatsApp Pitches.
+ * Automatically upgrades legacy "Option A - ..." labels from saved drafts while keeping
+ * intentional custom advisor names intact.
+ */
+export function resolveOptionDisplayLabels(
+  options: Array<{ label?: string; plan_name?: string }>,
+  fallbackPlanName = "",
+): string[] {
+  const cleanFallback =
+    fallbackPlanName && !/multi-?plan/i.test(fallbackPlanName) ? fallbackPlanName.trim() : "";
+
+  const resolvedBases: Array<{ isCustom: boolean; text: string }> = options.map((opt, idx) => {
+    const rawLabel = String(opt.label || "").trim();
+    const legacyMatch = rawLabel.match(GENERIC_OPTION_LABEL_RE);
+
+    if (rawLabel && !legacyMatch) {
+      return { isCustom: true, text: rawLabel };
+    }
+
+    const suffix = legacyMatch?.[1]?.trim() || "";
+    const candidatePlan =
+      String(opt.plan_name || "").trim() ||
+      (suffix && !GENERIC_TIER_SUFFIX_RE.test(suffix) ? suffix : "") ||
+      cleanFallback;
+
+    if (candidatePlan) {
+      return { isCustom: false, text: shortProductLabel(candidatePlan) };
+    }
+
+    return { isCustom: true, text: rawLabel || `Plan ${idx + 1}` };
+  });
+
+  const totals = new Map<string, number>();
+  for (const item of resolvedBases) {
+    if (item.isCustom) continue;
+    const key = item.text.toLowerCase();
+    totals.set(key, (totals.get(key) || 0) + 1);
+  }
+
+  const seen = new Map<string, number>();
+  return resolvedBases.map((item) => {
+    if (item.isCustom) return item.text;
+    const key = item.text.toLowerCase();
+    if ((totals.get(key) || 0) <= 1) return item.text;
+    const count = (seen.get(key) || 0) + 1;
+    seen.set(key, count);
+    return `${item.text} ${count}`;
+  });
+}
+
 function titleCasePhrase(str: string): string {
   return String(str || "")
     .trim()

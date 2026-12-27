@@ -10,7 +10,12 @@ import {
 } from "./language";
 import { isCoverRow } from "./quote-edits";
 import { JPOS_BRAND_ASSETS } from "./brand-assets";
-import { buildComparisonMatrix, detectPlanTheme, hasMultiplePlans } from "./mpos-parser";
+import {
+  buildComparisonMatrix,
+  detectPlanTheme,
+  hasMultiplePlans,
+  resolveOptionDisplayLabels,
+} from "./mpos-parser";
 import type {
   ComplianceFinding,
   ComplianceReport,
@@ -1385,8 +1390,9 @@ export function buildNanoBananaPrompt(rawState: ProposalState): string {
 function detectGapPitch(state: ProposalState, options: OptionItem[]): { en: string; bm: string } {
   const recIdx = options.findIndex((o) => o.recommended);
   if (recIdx <= 0 || !Array.isArray(state.matrix_rows)) return { en: "", bm: "" };
-  const baseLabel = sanitizeNoEmDash((options[0] && options[0].label) || "the lower option").split(" - ")[0];
-  const recLabel = sanitizeNoEmDash((options[recIdx] && options[recIdx].label) || "my pick").split(" - ")[0];
+  const baseLabels = resolveOptionDisplayLabels(options, state.plan_name);
+  const baseLabel = sanitizeNoEmDash(baseLabels[0] || "the lower option");
+  const recLabel = sanitizeNoEmDash(baseLabels[recIdx] || "my pick");
 
   for (const row of state.matrix_rows) {
     const vals = row.values || [];
@@ -1422,10 +1428,11 @@ export function buildWhatsAppPitches(
   const contactEn = formatAdvisorContact(state, "en");
   const contactBm = formatAdvisorContact(state, "bm");
   const promo = detectPromotion(state);
+  const displayLabels = resolveOptionDisplayLabels(options, state.plan_name);
   const recIdx = options.findIndex((o) => o.recommended);
   const focusIdx = recIdx >= 0 ? recIdx : 0;
   const focusOpt = options[focusIdx];
-  const focusLabelEn = focusOpt ? sanitizeNoEmDash(focusOpt.label || "Option A") : "Option A";
+  const focusLabelEn = focusOpt ? sanitizeNoEmDash(displayLabels[focusIdx] || focusOpt.label || "Plan 1") : "Plan 1";
   const focusLabelBm = sanitizeNoEmDash(translateOptionLabel(focusLabelEn, "bm"));
   const focusMo = focusOpt ? fmtRm(focusOpt.monthly_myr) : "-";
   const focusCoverEn = focusOpt ? coverageText(state, focusIdx) : "-";
@@ -1435,10 +1442,10 @@ export function buildWhatsAppPitches(
 
   const linesEn = options.map((opt, idx) => {
     const tag = opt.recommended ? " (" + translate("en")("pick") + ")" : "";
-    return `- ${sanitizeNoEmDash(opt.label || "Option")}${tag}: ${coverageText(state, idx)} ${terms.coverLabel} | ${fmtRm(opt.monthly_myr)}/mo`;
+    return `- ${sanitizeNoEmDash(displayLabels[idx] || opt.label || `Plan ${idx + 1}`)}${tag}: ${coverageText(state, idx)} ${terms.coverLabel} | ${fmtRm(opt.monthly_myr)}/mo`;
   });
   const linesBm = options.map((opt, idx) => {
-    const lbl = sanitizeNoEmDash(translateOptionLabel(opt.label || `Pilihan ${idx + 1}`, "bm"));
+    const lbl = sanitizeNoEmDash(translateOptionLabel(displayLabels[idx] || opt.label || `Pelan ${idx + 1}`, "bm"));
     const tag = opt.recommended ? " (" + translate("bm")("pick") + ")" : "";
     const covBm = translateCommonPhrase(coverageText(state, idx), "bm");
     return `- ${lbl}${tag}: Perlindungan ${covBm} | ${fmtRm(opt.monthly_myr)}/bln`;
@@ -1519,10 +1526,10 @@ export function buildWhatsAppPitches(
         })
         .filter(Boolean)
         .join("\n");
-      return `*${sanitizeNoEmDash(opt.label || `Option ${idx + 1}`)}${star}*\n  * ${terms.costEn}: ${fmtRm(opt.monthly_myr)}/mo (${fmtRm(opt.annual_myr)}/yr)\n  * ${terms.coverLabel}: ${coverageText(state, idx)}${details ? "\n" + details : ""}`;
+      return `*${sanitizeNoEmDash(displayLabels[idx] || opt.label || `Plan ${idx + 1}`)}${star}*\n  * ${terms.costEn}: ${fmtRm(opt.monthly_myr)}/mo (${fmtRm(opt.annual_myr)}/yr)\n  * ${terms.coverLabel}: ${coverageText(state, idx)}${details ? "\n" + details : ""}`;
     });
     const blocksBm = options.map((opt, idx) => {
-      const lbl = sanitizeNoEmDash(translateOptionLabel(opt.label || `Pilihan ${idx + 1}`, "bm"));
+      const lbl = sanitizeNoEmDash(translateOptionLabel(displayLabels[idx] || opt.label || `Pelan ${idx + 1}`, "bm"));
       const star = opt.recommended ? " [CADANGAN]" : "";
       const details = keyRows
         .map((r) => {

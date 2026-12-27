@@ -105,6 +105,7 @@ describe("v4.3.0-beta.1 Decision Brief, Visual Spotlight & Spouse Sheet", () => 
     const brief = buildDecisionBrief(mega, 1);
     expect(brief.selectedObjections).toHaveLength(2);
     expect(brief.strengths).toHaveLength(3);
+    expect(brief.spouseWhyShortlisted).not.toMatch(/lock If Diagnosed/i);
 
     const html = buildSpouseSheetHtml(mega, 1);
     expect(html).not.toMatch(/[\u2013\u2014]/);

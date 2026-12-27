@@ -105,8 +105,11 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .brand-wrap { display: flex; align-items: center; gap: 10px; }
 .brand-badge {
-  width: 32px;
-  height: 32px;
+  min-width: 32px;
+  width: auto;
+  height: 30px;
+  padding: 0 11px;
+  white-space: nowrap;
   border-radius: 9999px;
   background: linear-gradient(135deg, var(--teal) 0%, var(--teal-fill) 62%, var(--amber) 100%);
   color: #FFFFFF;
@@ -2928,12 +2931,29 @@ td.is-rec-col { background: var(--th-row-tint); }
   body.printing-spouse-sheet .spouse-sheet {
     border: none !important;
     border-radius: 0 !important;
-    padding: 10mm 10mm !important;
+    padding: 8mm 9mm !important;
+    gap: 12px !important;
     box-shadow: none !important;
+  }
+  body.printing-spouse-sheet .sp-outcomes-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 10px !important;
+  }
+  body.printing-spouse-sheet .sp-outcomes-grid.sp-cols-2 {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  body.printing-spouse-sheet .sp-qa-grid.sp-qa-count-2,
+  body.printing-spouse-sheet .sp-qa-grid.sp-qa-count-4 {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+  }
+  body.printing-spouse-sheet .sp-qa-grid.sp-qa-count-3 {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8px !important;
   }
 }
 
-@media (max-width: 780px) {
+@media screen and (max-width: 780px) {
   .lb-outcomes-grid,
   .lb-outcomes-grid.lb-cols-2,
   .lb-flow-steps,
@@ -4266,7 +4286,7 @@ td.is-rec-col { background: var(--th-row-tint); }
   margin: 0;
 }
 
-@media (max-width: 780px) {
+@media screen and (max-width: 780px) {
   .sb-choice-grid,
   .sb-contrast-split {
     grid-template-columns: 1fr;
@@ -4743,7 +4763,10 @@ td.is-rec-col { background: var(--th-row-tint); }
   position: sticky;
   bottom: 12px;
   margin: 8px 12px 4px auto;
-  width: min(360px, calc(100% - 24px));
+  width: min(396px, calc(100vw - 24px));
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  box-sizing: border-box;
   z-index: 35;
   background: rgba(7, 20, 24, 0.96);
   color: #F8FAFC;
@@ -4808,9 +4831,9 @@ td.is-rec-col { background: var(--th-row-tint); }
 .fdc-arrow { color: #94A3B8; font-size: 12px; }
 .fdc-price-row, .fdc-row {
   display: grid;
-  grid-template-columns: minmax(80px, 1fr) auto auto;
+  grid-template-columns: minmax(70px, 1fr) minmax(0, auto) auto;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 5px 0;
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
   font-size: 11.5px;
@@ -4836,9 +4859,18 @@ td.is-rec-col { background: var(--th-row-tint); }
   font-family: "JetBrains Mono", monospace;
   font-size: 10.5px;
   font-weight: 800;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: 9999px;
   white-space: nowrap;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+.fdc-pill small {
+  font-size: 9px;
+  font-weight: 600;
+  opacity: 0.88;
 }
 .fdc-pill.is-good {
   background: rgba(16, 185, 129, 0.2);
@@ -4868,10 +4900,51 @@ td.is-rec-col { background: var(--th-row-tint); }
   text-align: center;
 }
 
-@media (max-width: 780px) {
+@media screen and (max-width: 780px) {
   .sp-qa-grid.sp-qa-count-2,
   .sp-qa-grid.sp-qa-count-3,
   .sp-qa-grid.sp-qa-count-4 {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* ============================================================================
+   v4.3.0-beta.4: 5-CONCEPT STORYBOARD PICKER + WEALTH CASH-VALUE NOTE
+   ============================================================================ */
+.sb-choice-grid.sb-choice-five {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 11px;
+}
+.sb-choice-grid.sb-choice-five .sb-choice-card {
+  grid-column: span 2;
+  padding: 11px;
+}
+.sb-choice-grid.sb-choice-five .sb-choice-card:nth-child(4),
+.sb-choice-grid.sb-choice-five .sb-choice-card:nth-child(5) {
+  grid-column: span 3;
+}
+.sb-choice-grid.sb-choice-five .sb-choice-art .story-sketch-svg {
+  max-height: 112px;
+  object-fit: contain;
+}
+.sb-cv-note {
+  font-size: 11.5px !important;
+  color: #0E4B5A !important;
+  background: #E6F7F8;
+  border: 1px solid #99E2E6;
+  padding: 5px 9px;
+  border-radius: 7px;
+  margin-top: 2px;
+}
+@media screen and (max-width: 820px) {
+  .sb-choice-grid.sb-choice-five {
+    grid-template-columns: 1fr;
+  }
+  .sb-choice-grid.sb-choice-five .sb-choice-card,
+  .sb-choice-grid.sb-choice-five .sb-choice-card:nth-child(4),
+  .sb-choice-grid.sb-choice-five .sb-choice-card:nth-child(5) {
+    grid-column: span 1;
   }
 }

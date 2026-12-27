@@ -413,6 +413,7 @@ export function buildPlanStrengths(state: ProposalState, heroIdx: number): PlanS
   const waiverVal = extractWaiver(visible, heroIdx);
   const cvBest = extractCashValueHighlight(visible, opt, heroIdx);
   const payTerm = extractPayTermShort(visible, opt, heroIdx);
+  const limitedPayTerm = /\d+\s*(?:year|yr|tahun)/i.test(payTerm) ? payTerm : "";
 
   // 1. Medical Shield (only if present)
   if (medText) {
@@ -475,7 +476,9 @@ export function buildPlanStrengths(state: ProposalState, heroIdx: number): PlanS
     strengths.push({
       id: "waiver",
       kicker: isBm ? "PENGECUALIAN BAYARAN" : "WAIVER BENEFIT",
-      title: isBm ? `${payTerm ? payTerm + " · " : ""}Percuma Jika CI/TPD` : `${payTerm ? payTerm + " · " : ""}Waived If CI/TPD`,
+      title: isBm
+        ? `${limitedPayTerm ? limitedPayTerm + " · " : ""}Percuma Jika CI/TPD`
+        : `${limitedPayTerm ? limitedPayTerm + " · " : ""}Waived If CI/TPD`,
       headline: isBm ? "Termasuk" : "Included",
       oneLiner: isBm
         ? `Jika sakit kritikal atau TPD, ${payWordBm} masa depan dikecualikan.`
@@ -499,8 +502,8 @@ export function buildPlanStrengths(state: ProposalState, heroIdx: number): PlanS
       kicker: isBm ? "NILAI TUNAI (TIDAK DIJAMIN)" : "CASH VALUE (NON-GUARANTEED)",
       title: waiverVal
         ? isBm
-          ? `${yrTag} + Waiver`
-          : `${payTerm ? payTerm + " · " : ""}${yrTag} + Waiver`
+          ? `${limitedPayTerm ? limitedPayTerm + " · " : ""}${yrTag} + Waiver`
+          : `${limitedPayTerm ? limitedPayTerm + " · " : ""}${yrTag} + Waiver`
         : isBm
           ? `Unjuran ${yrTag}`
           : `Projected ${yrTag}`,
@@ -1216,8 +1219,18 @@ export function buildDecisionBrief(
     ? `Hai - ${clientSafe} dan saya telah menyemak beberapa pilihan hari ini untuk melindungi keluarga. Ini ringkasan 1 minit tentang pilihan yang disenarai pendek supaya anda berdua boleh berbincang dengan tenang.`
     : `Hi - ${clientSafe} and I walked through a few options today to protect the household. Here is a 1-minute summary of what was shortlisted and why, so you both can decide comfortably together.`;
   const topStrength = strengths[0];
+  const strengthLabelMap: Record<PlanStrengthCard["id"], { en: string; bm: string }> = {
+    medical: { en: "medical protection", bm: "perlindungan perubatan" },
+    ci: { en: "Critical Illness protection", bm: "perlindungan Penyakit Kritikal" },
+    family: { en: isTakaful ? "Hibah family protection" : "family protection", bm: isTakaful ? "perlindungan Hibah keluarga" : "perlindungan keluarga" },
+    accidental: { en: "accidental protection", bm: "perlindungan kemalangan" },
+    waiver: { en: "contribution waiver protection", bm: "perlindungan pengecualian bayaran" },
+    cash_value: { en: "long-term cash value", bm: "nilai tunai jangka panjang" },
+  };
   const primaryHighlight = topStrength
-    ? `${topStrength.title} (${topStrength.headline})`
+    ? isBm
+      ? `${strengthLabelMap[topStrength.id].bm} (${topStrength.headline})`
+      : `${topStrength.headline} ${strengthLabelMap[topStrength.id].en}`
     : isBm
       ? "perlindungan asas keluarga"
       : "core family protection";

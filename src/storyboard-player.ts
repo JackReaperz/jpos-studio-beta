@@ -40,36 +40,64 @@ function renderBillFrameHtml(
         : "Sample Private Hospital Bill"
       : data.activePriority === "income_recovery"
         ? isBm
-          ? "Bil Bulanan Semasa Pemulihan (24 Bln)"
-          : "Monthly Bills During Recovery (24 Mo)"
-        : isBm
-          ? "Bil Bulanan Rumah Tangga (5 Thn)"
-          : "Monthly Household Bills (5 Yr)";
+          ? "Kos Penjagaan & Pemulihan di Rumah"
+          : "Post-Diagnosis Lifestyle & Care Bill"
+        : data.activePriority === "debt_shield"
+          ? isBm
+            ? "Senarai Hutang Keluarga"
+            : "Household Debt Ledger"
+          : data.activePriority === "wealth_legacy"
+            ? isBm
+              ? "Matlamat Harta & Warisan"
+              : "Family Wealth & Legacy Goals"
+            : isBm
+              ? "Bil Bulanan Rumah Tangga (5 Thn)"
+              : "Monthly Household Bills (5 Yr)";
 
   const totalLabel =
-    impact.mode === "invoice"
+    impact.mode === "runway"
       ? isBm
-        ? "Jumlah Bil"
-        : "Total Bill"
-      : isBm
         ? "Jumlah Sebulan"
-        : "Monthly Total";
+        : "Monthly Total"
+      : impact.mode === "debt"
+        ? isBm
+          ? "Jumlah Hutang"
+          : "Total Debt"
+        : impact.mode === "wealth"
+          ? isBm
+            ? "Sasaran Harta"
+            : "Goal Target"
+          : isBm
+            ? "Jumlah Bil"
+            : "Total Bill";
 
   const exposureLabel =
-    impact.mode === "invoice"
-      ? fmtRm(impact.exposureTargetMyr)
-      : isBm
+    impact.mode === "runway"
+      ? isBm
         ? `${fmtRm(impact.exposureTargetMyr)} (${impact.windowMonths} bln)`
-        : `${fmtRm(impact.exposureTargetMyr)} (${impact.windowMonths} mo)`;
+        : `${fmtRm(impact.exposureTargetMyr)} (${impact.windowMonths} mo)`
+      : fmtRm(impact.exposureTargetMyr);
 
   const runwayLine =
     impact.mode === "runway" && impact.monthlyOrInvoiceTotal > 0
       ? isBm
         ? `Tahan ${impact.monthsCovered} bulan (${(impact.monthsCovered / 12).toFixed(1)} tahun)`
         : `Covers ${impact.monthsCovered} months (${(impact.monthsCovered / 12).toFixed(1)} yrs)`
-      : isBm
-        ? `${impact.pct}% daripada jumlah bil ini`
-        : `${impact.pct}% of this bill covered`;
+      : impact.mode === "debt"
+        ? impact.surplusMyr > 0
+          ? isBm
+            ? `100% + Baki ${fmtRm(impact.surplusMyr)}`
+            : `100% + ${fmtRm(impact.surplusMyr)} surplus`
+          : isBm
+            ? `${impact.pct}% hutang diselesaikan`
+            : `${impact.pct}% of debts cleared`
+        : impact.mode === "wealth"
+          ? isBm
+            ? `${impact.pct}% terkunci Hari 1`
+            : `${impact.pct}% locked on Day 1`
+          : isBm
+            ? `${impact.pct}% daripada jumlah bil ini`
+            : `${impact.pct}% of this bill covered`;
 
   return `<div class="sb-scene sb-story-card sb-bill-scene ${dirClass}" data-step="2">
     <div class="sb-kicker">${esc(data.contrastKicker)}</div>
@@ -138,6 +166,11 @@ function renderBillFrameHtml(
           </div>
           <div class="sb-calc-bar"><span style="width:${impact.pct}%"></span></div>
           <p>${esc(impact.withShortfallLabel)} · <span class="sb-src-note">${esc(impact.coverSourceLabel)}</span></p>
+          ${
+            impact.mode === "wealth" && impact.projectedCashValueText
+              ? `<p class="sb-cv-note">${esc(impact.projectedCashValueLabel)}: <strong>${esc(impact.projectedCashValueText)}</strong></p>`
+              : ""
+          }
           ${impact.fallbackNote ? `<p class="sb-fallback-note">${esc(impact.fallbackNote)}</p>` : ""}
         </div>
 
@@ -167,7 +200,7 @@ export function renderEmotionalStepHtml(
           : `${esc(data.clientName)}, if life threw a curveball next year, what would worry you most?`
       }</h2>
       <p class="sb-minimal-sub">${isBm ? "Pilih satu untuk lihat simulasinya." : "Tap one - no right or wrong answer."}</p>
-      <div class="sb-choice-grid">
+      <div class="sb-choice-grid sb-choice-five">
         ${data.choices
           .map(
             (c) => `<button type="button" class="sb-choice-card ${c.isSuggested ? "is-suggested" : ""}" data-sb-pick="${c.id}">

@@ -141,7 +141,7 @@ export function renderFloatingDiffCard(
     <div class="fdc-price-row">
       <span class="fdc-lbl">${isBm ? "Bulanan" : "Monthly"}</span>
       <span class="fdc-vals">${esc(diff.monthlyFromStr)} &rarr; ${esc(diff.monthlyToStr)}</span>
-      <span class="fdc-pill is-${diff.monthlyPolarity}">${esc(diff.monthlyDeltaText)}${diff.dailyDeltaText ? ` · ${esc(diff.dailyDeltaText)}` : ""}</span>
+      <span class="fdc-pill is-${diff.monthlyPolarity}"><span>${esc(diff.monthlyDeltaText)}</span>${diff.dailyDeltaText ? `<small>${esc(diff.dailyDeltaText)}</small>` : ""}</span>
     </div>
     <div class="fdc-rows">${rowsHtml}</div>
     <div class="fdc-foot">${

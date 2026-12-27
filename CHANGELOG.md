@@ -1,5 +1,24 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.3.0-beta.4 (2026-12-27) - "UI/PDF Boundary Fixes & 5 Evidence-Backed Storyboard Concepts"
+
+### New & Improved
+- **Expanded Storyboard to 5 Malaysian Concepts (Step 0 -> Live Frame 2 Math):**
+  - **1. My Family's Bills** (`RM3k / RM5k / RM8k/mo` - 5-year household runway).
+  - **2. My Hospital Savings** (`RM50k / RM85k / RM150k` - private hospital invoice).
+  - **3. Recovery & Care Costs (Critical Illness Lifestyle)** (`RM60k / RM120k / RM220k`): Based on Malaysian post-stroke & cancer out-of-pocket studies (Galen Centre / NIH Malaysia) covering Caregivers & Spouse Lost Wages, Wheelchairs & Home Beds, Home Ramps & Grab Bars, Private Physio, and Outpatient Travel that medical cards do not pay.
+  - **4. My Family's Debts (Debt Shield)** (`RM250k / RM450k / RM800k`): Household Debt Ledger showing % cleared on Day 1 and any **Surplus Left for Family**.
+  - **5. Future Wealth & Legacy** (`RM100k / RM250k / RM500k`): Compares **Years to Save Manually** vs **Day-1 Estate Value** + highest-year Projected Cash Value (explicitly marked Non-Guaranteed).
+- **5 New Auto-Detected Bill Icons:** Added offline inline SVGs for `wheelchair`, `caregiver`, `rehab`, `education`, and `retirement`.
+
+### Fixed
+- **`JPOS BETA` Top-Left Pill Badge:** Auto-width single-line pill so text no longer wraps tightly inside a circle.
+- **`PLAN DIFFERENCE` Floating Card Overflow:** Stacked monthly & daily delta inside `.fdc-pill` and locked `overflow: hidden; box-sizing: border-box;` so wide amounts like `+RM315.85/mo` never poke past the right border.
+- **Spouse Summary PDF Print Mismatch:** Scoped mobile stacking rules strictly to `@media screen and (max-width: 780px)` and locked A4 3-column / 2-column grid parity inside `@media print` so printed PDF matches the on-screen preview 1-for-1 on a single page.
+- **Spouse Summary & Cash Value Copy Polish:** Cleaned `"lock If Diagnosed CI (RM350,000)"` -> `"lock RM350,000 Critical Illness protection"`, and stopped `"Regular Monthly"` from prefixing Cash Value card titles.
+
+---
+
 ## Patch v4.3.0-beta.3 (2026-12-27) - "Floating Green/Red Diffs, 10-Objection Checklist & Dual-Coding Icons"
 
 ### New & Improved

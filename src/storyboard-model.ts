@@ -5,7 +5,12 @@ import { fmtRm, visibleProposal } from "./proposal-renderer";
 import type { StoryArtKey } from "./story-art";
 import type { DocLang, OptionItem, ProposalState } from "./types";
 
-export type StoryPriorityId = "family_bills" | "hospital_savings" | "income_recovery";
+export type StoryPriorityId =
+  | "family_bills"
+  | "hospital_savings"
+  | "income_recovery"
+  | "debt_shield"
+  | "wealth_legacy";
 
 export type BillIconKind =
   | "home"
@@ -19,6 +24,11 @@ export type BillIconKind =
   | "medicine"
   | "salary"
   | "loan"
+  | "wheelchair"
+  | "caregiver"
+  | "rehab"
+  | "education"
+  | "retirement"
   | "receipt";
 
 export interface BillLineItem {
@@ -35,15 +45,19 @@ export interface BillPreset {
 
 export interface BillImpactSummary {
   priority: StoryPriorityId;
-  mode: "invoice" | "runway";
+  mode: "invoice" | "runway" | "debt" | "wealth";
   monthlyOrInvoiceTotal: number;
   exposureTargetMyr: number;
   windowMonths: number;
   coverMyr: number;
   coveredMyr: number;
   shortfallMyr: number;
+  surplusMyr: number;
   pct: number;
   monthsCovered: number;
+  manualYears: number;
+  projectedCashValueText: string;
+  projectedCashValueLabel: string;
   coverSourceLabel: string;
   fallbackNote: string;
   withoutShortfallLabel: string;
@@ -125,6 +139,11 @@ function parseMoney(v: unknown): number {
 
 export function detectBillIcon(label: string): BillIconKind {
   const s = String(label || "").toLowerCase();
+  if (/wheelchair|kerusi\s*roda|ramp|grab\s*bar|home\s*bed|katil|modif|ubah\s*suai/i.test(s)) return "wheelchair";
+  if (/caregiv|nurse|jururawat|penjaga|attendant|helper|maid/i.test(s)) return "caregiver";
+  if (/physio|rehab|terapi|fisioterapi|supplement|special\s*nutrition|susu\s*khas|\btcm\b|herba/i.test(s)) return "rehab";
+  if (/\bedu|uni\b|universit|college|kolej|pendidikan|biasiswa|scholarship/i.test(s)) return "education";
+  if (/retire|persaraan|pencen|legacy|warisan|estate|hibah|reserve|simpanan/i.test(s)) return "retirement";
   if (/housing|house|home|mortgage|rent|rumah|sewa|condo|pinjaman\s*rumah/i.test(s)) return "home";
   if (/\bcar\b|kereta|petrol|fuel|toll|transport|motor/i.test(s)) return "car";
   if (/food|grocer|makan|dapur|barang\s*dapur|meal/i.test(s)) return "food";
@@ -135,7 +154,7 @@ export function detectBillIcon(label: string): BillIconKind {
   if (/med|drug|chemo|mri|scan|lab|ubat|rawatan|specialist|pakar|doctor/i.test(s)) return "medicine";
   if (/hospital|ward|room|bilik|wad|admission/i.test(s)) return "hospital";
   if (/salary|income|gaji|paycheck|business|bisnes|pendapatan/i.test(s)) return "salary";
-  if (/loan|debt|credit|card|hutang|ptptn|personal\s*loan|kad\s*kredit/i.test(s)) return "loan";
+  if (/loan|debt|credit|card|hutang|ptptn|personal\s*loan|kad\s*kredit|facility/i.test(s)) return "loan";
   return "receipt";
 }
 
@@ -152,6 +171,11 @@ export function renderBillIconSvg(kind: BillIconKind): string {
     medicine: '<rect x="4" y="8" width="16" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="m10 9 4 6"/>',
     salary: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
     loan: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+    wheelchair: '<circle cx="10" cy="4" r="1.5"/><path d="M10 8v5h5l2 5"/><circle cx="9" cy="17" r="4"/>',
+    caregiver: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
+    rehab: '<path d="M3 12h4l2-4 4 8 2-4h6"/>',
+    education: '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/>',
+    retirement: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   };
   return `<svg class="sb-bill-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]}</svg>`;
@@ -194,38 +218,108 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
     ];
   }
 
+  // Critical Illness Lifestyle & Care Recovery (based on Malaysian post-stroke / cancer out-of-pocket studies)
   if (priority === "income_recovery") {
     return [
       {
-        id: "inc-4k",
-        label: isBm ? "RM4k/bln" : "RM4k/mo",
+        id: "ci-60k",
+        label: "RM60k",
         items: [
-          { id: "i1", label: isBm ? "Rumah / Sewa" : "Home Mortgage / Rent", amountMyr: 1500 },
-          { id: "i2", label: isBm ? "Dapur & Makan" : "Groceries & Meals", amountMyr: 1000 },
-          { id: "i3", label: isBm ? "Kereta & Pinjaman" : "Car & Loans", amountMyr: 800 },
-          { id: "i4", label: isBm ? "Keluarga & Utiliti" : "Kids & Utilities", amountMyr: 700 },
+          { id: "c1", label: isBm ? "Penjaga / Gaji Pasangan" : "Caregiver / Spouse Time Off", amountMyr: 22000 },
+          { id: "c2", label: isBm ? "Kerusi Roda & Katil Rumah" : "Wheelchair & Home Bed", amountMyr: 12000 },
+          { id: "c3", label: isBm ? "Ubah Suai Bilik Air & Ramp" : "Home Ramp & Grab Bars", amountMyr: 9000 },
+          { id: "c4", label: isBm ? "Fisioterapi & Nutrisi Khas" : "Private Physio & Nutrition", amountMyr: 11000 },
+          { id: "c5", label: isBm ? "Pengangkutan & Susulan" : "Hospital Travel & Misc", amountMyr: 6000 },
         ],
       },
       {
-        id: "inc-6k",
-        label: isBm ? "RM6k/bln" : "RM6k/mo",
+        id: "ci-120k",
+        label: "RM120k",
         items: [
-          { id: "i1", label: isBm ? "Rumah / Sewa" : "Home Mortgage / Rent", amountMyr: 2200 },
-          { id: "i2", label: isBm ? "Dapur & Makan" : "Groceries & Meals", amountMyr: 1400 },
-          { id: "i3", label: isBm ? "Kereta & Pinjaman" : "Car & Loans", amountMyr: 1100 },
-          { id: "i4", label: isBm ? "Anak & Sekolah" : "Kids & School", amountMyr: 900 },
-          { id: "i5", label: isBm ? "Utiliti & Telefon" : "Utilities & Phone", amountMyr: 400 },
+          { id: "c1", label: isBm ? "Penjaga / Gaji Pasangan" : "Caregiver & Lost Spouse Wages", amountMyr: 42000 },
+          { id: "c2", label: isBm ? "Kerusi Roda, Katil & Alatan" : "Wheelchair, Home Bed & Nursing Gear", amountMyr: 24000 },
+          { id: "c3", label: isBm ? "Ramp & Ubah Suai Rumah" : "Home Ramp & Bathroom Safety Mods", amountMyr: 18000 },
+          { id: "c4", label: isBm ? "Fisioterapi & Susu Khas" : "Private Physio & Special Nutrition", amountMyr: 22000 },
+          { id: "c5", label: isBm ? "Pengangkutan & Susulan" : "Outpatient Travel & Follow-Up", amountMyr: 14000 },
         ],
       },
       {
-        id: "inc-10k",
-        label: isBm ? "RM10k/bln" : "RM10k/mo",
+        id: "ci-220k",
+        label: "RM220k",
         items: [
-          { id: "i1", label: isBm ? "Pinjaman Rumah" : "Home Mortgage", amountMyr: 3600 },
-          { id: "i2", label: isBm ? "Dapur & Gaya Hidup" : "Groceries & Household", amountMyr: 2200 },
-          { id: "i3", label: isBm ? "Kereta & Hutang" : "Cars & Loans", amountMyr: 1900 },
-          { id: "i4", label: isBm ? "Anak & Ibu Ayah" : "Kids & Parents", amountMyr: 1700 },
-          { id: "i5", label: isBm ? "Utiliti & Internet" : "Utilities & WiFi", amountMyr: 600 },
+          { id: "c1", label: isBm ? "Penjaga Sepenuh Masa (2 Thn)" : "Full-Time Caregiver (2 Yrs)", amountMyr: 78000 },
+          { id: "c2", label: isBm ? "Alatan Pemulihan & Katil" : "Motorized Bed & Mobility Gear", amountMyr: 42000 },
+          { id: "c3", label: isBm ? "Ubah Suai Rumah Menyeluruh" : "Full Home Accessibility Mods", amountMyr: 32000 },
+          { id: "c4", label: isBm ? "Rehab & Suplemen Khas" : "Private Rehab & Supplements", amountMyr: 44000 },
+          { id: "c5", label: isBm ? "Logistik & Ulang-Alik" : "Specialist Travel & Logistics", amountMyr: 24000 },
+        ],
+      },
+    ];
+  }
+
+  // Debt Cancellation / Liability Shield
+  if (priority === "debt_shield") {
+    return [
+      {
+        id: "debt-250k",
+        label: "RM250k",
+        items: [
+          { id: "d1", label: isBm ? "Pinjaman Rumah" : "Home Mortgage", amountMyr: 180000 },
+          { id: "d2", label: isBm ? "Pinjaman Kereta" : "Car Loan", amountMyr: 45000 },
+          { id: "d3", label: isBm ? "Kad Kredit & Peribadi" : "Personal & Credit Cards", amountMyr: 25000 },
+        ],
+      },
+      {
+        id: "debt-450k",
+        label: "RM450k",
+        items: [
+          { id: "d1", label: isBm ? "Pinjaman Rumah" : "Home Mortgage", amountMyr: 320000 },
+          { id: "d2", label: isBm ? "Pinjaman Kereta" : "Car Loan", amountMyr: 75000 },
+          { id: "d3", label: isBm ? "Pinjaman Bisnes / Peribadi" : "Business / Personal Loan", amountMyr: 35000 },
+          { id: "d4", label: isBm ? "Kad Kredit & PTPTN" : "Credit Cards & PTPTN", amountMyr: 20000 },
+        ],
+      },
+      {
+        id: "debt-800k",
+        label: "RM800k",
+        items: [
+          { id: "d1", label: isBm ? "Pinjaman Rumah" : "Home Mortgage", amountMyr: 550000 },
+          { id: "d2", label: isBm ? "Pinjaman Kereta" : "Car Loans", amountMyr: 120000 },
+          { id: "d3", label: isBm ? "Kemudahan Bisnes" : "Business Loan Facility", amountMyr: 90000 },
+          { id: "d4", label: isBm ? "Kad Kredit & Lain-Lain" : "Cards & Misc Loans", amountMyr: 40000 },
+        ],
+      },
+    ];
+  }
+
+  // Wealth & Legacy Building
+  if (priority === "wealth_legacy") {
+    return [
+      {
+        id: "wl-100k",
+        label: "RM100k",
+        items: [
+          { id: "w1", label: isBm ? "Dana Pendidikan Anak" : "Child Education Fund", amountMyr: 50000 },
+          { id: "w2", label: isBm ? "Simpanan Kecemasan" : "Emergency Reserve", amountMyr: 30000 },
+          { id: "w3", label: isBm ? "Warisan Keluarga" : "Family Legacy Gift", amountMyr: 20000 },
+        ],
+      },
+      {
+        id: "wl-250k",
+        label: "RM250k",
+        items: [
+          { id: "w1", label: isBm ? "Dana Pendidikan Anak" : "Child Education Fund", amountMyr: 100000 },
+          { id: "w2", label: isBm ? "Kusyen Persaraan" : "Retirement Cushion", amountMyr: 90000 },
+          { id: "w3", label: isBm ? "Warisan / Hibah Keluarga" : "Estate & Legacy Fund", amountMyr: 60000 },
+        ],
+      },
+      {
+        id: "wl-500k",
+        label: "RM500k",
+        items: [
+          { id: "w1", label: isBm ? "Dana Pendidikan Anak" : "Child Education Fund", amountMyr: 180000 },
+          { id: "w2", label: isBm ? "Kusyen Persaraan" : "Retirement Cushion", amountMyr: 170000 },
+          { id: "w3", label: isBm ? "Warisan / Harta Keluarga" : "Estate & Legacy Gift", amountMyr: 150000 },
         ],
       },
     ];
@@ -289,6 +383,36 @@ function extractMedicalLimitText(opt: OptionItem, state: ProposalState, colIdx: 
   return "";
 }
 
+function extractBestCashValue(
+  state: ProposalState,
+  opt: OptionItem,
+  colIdx: number,
+  isBm: boolean,
+): { text: string; label: string } {
+  let bestAmt = 0;
+  let bestText = "";
+  let bestLabel = "";
+  let bestYr = -1;
+  state.matrix_rows.forEach((row) => {
+    if (!/cash\s*value|nilai\s*tunai|surrender|maturity\s*value/i.test(row.label)) return;
+    const raw = String(row.values[colIdx] || "").trim();
+    const amt = parseMoney(raw);
+    const yrMatch = row.label.match(/(?:year|tahun)\s*(\d+)/i);
+    const yr = yrMatch ? Number(yrMatch[1]) : 999;
+    if (amt > 0 && (yr > bestYr || (yr === bestYr && amt > bestAmt))) {
+      bestYr = yr;
+      bestAmt = amt;
+      bestText = raw;
+      bestLabel = yr < 999 ? (isBm ? `Unjuran Tahun ${yr} (Tidak Dijamin)` : `Projected Year ${yr} (Non-Guaranteed)`) : row.label;
+    }
+  });
+  if (!bestText && opt.majestik_meta?.maturity_total_high_myr) {
+    bestText = fmtRm(opt.majestik_meta.maturity_total_high_myr);
+    bestLabel = isBm ? "Unjuran Matang (Tidak Dijamin)" : "Projected Maturity (Non-Guaranteed)";
+  }
+  return { text: bestText, label: bestLabel };
+}
+
 function resolveCoverAmountForPriority(
   priority: StoryPriorityId,
   opt: OptionItem,
@@ -333,6 +457,27 @@ function resolveCoverAmountForPriority(
         : "No separate CI rider - shown using base protection as reference.",
     };
   }
+  if (priority === "debt_shield") {
+    const isTakaful = state.product_line !== "conventional";
+    return {
+      amount: baseSum,
+      sourceLabel: isTakaful
+        ? isBm
+          ? `Hibah Takaful ${fmtRm(baseSum)}`
+          : `Hibah Takaful ${fmtRm(baseSum)}`
+        : isBm
+          ? `Penamaan Terus ${fmtRm(baseSum)}`
+          : `Direct Nomination ${fmtRm(baseSum)}`,
+      fallbackNote: "",
+    };
+  }
+  if (priority === "wealth_legacy") {
+    return {
+      amount: baseSum,
+      sourceLabel: isBm ? `Nilai Harta Hari Pertama ${fmtRm(baseSum)}` : `Day-1 Estate Value ${fmtRm(baseSum)}`,
+      fallbackNote: "",
+    };
+  }
   return {
     amount: baseSum,
     sourceLabel: isBm ? `Dana Keluarga ${fmtRm(baseSum)}` : `Family Cover ${fmtRm(baseSum)}`,
@@ -350,9 +495,16 @@ export function computeBillImpact(
   const visible = visibleProposal(state);
   const isBm = state.doc_lang === "bm";
   const total = items.reduce((sum, item) => sum + Math.max(0, Number(item.amountMyr) || 0), 0);
-  const mode = priority === "hospital_savings" ? "invoice" : "runway";
-  const windowMonths = priority === "family_bills" ? 60 : priority === "income_recovery" ? 24 : 1;
-  const exposureTargetMyr = mode === "invoice" ? total : total * windowMonths;
+  const mode: BillImpactSummary["mode"] =
+    priority === "debt_shield"
+      ? "debt"
+      : priority === "wealth_legacy"
+        ? "wealth"
+        : priority === "family_bills"
+          ? "runway"
+          : "invoice";
+  const windowMonths = priority === "family_bills" ? 60 : 1;
+  const exposureTargetMyr = mode === "runway" ? total * windowMonths : total;
 
   const { amount: coverMyr, sourceLabel, fallbackNote } = resolveCoverAmountForPriority(
     priority,
@@ -363,23 +515,71 @@ export function computeBillImpact(
   );
   const coveredMyr = Math.min(exposureTargetMyr, Math.max(0, coverMyr));
   const shortfallMyr = Math.max(0, exposureTargetMyr - coveredMyr);
+  const surplusMyr = Math.max(0, coverMyr - exposureTargetMyr);
   const pct = exposureTargetMyr > 0 ? Math.min(100, Math.round((coveredMyr / exposureTargetMyr) * 100)) : 100;
   const monthsCovered = mode === "runway" && total > 0 ? Math.floor(coverMyr / total) : 0;
 
-  const withoutShortfallLabel = isBm
+  const annualMyr = parseMoney(opt.annual_myr) || parseMoney(opt.monthly_myr) * 12;
+  const manualYears =
+    mode === "wealth" && annualMyr > 0 ? Math.round((exposureTargetMyr / annualMyr) * 10) / 10 : 0;
+  const cvInfo = mode === "wealth" ? extractBestCashValue(visible, opt, colIdx, isBm) : { text: "", label: "" };
+
+  let withoutShortfallLabel = isBm
     ? `Datang dari: Simpanan, KWSP, Kad Kredit atau Pinjaman Keluarga`
     : `Comes from: Savings, EPF, Credit Cards, or Family Loans`;
+  let withShortfallLabel = "";
 
-  const withShortfallLabel =
-    shortfallMyr === 0
-      ? isBm
-        ? `RM0 jurang - simpanan anda kekal utuh`
-        : `RM0 shortfall - savings stay intact`
-      : isBm
-        ? `Baki ${fmtRm(shortfallMyr)} ditampung simpanan sendiri`
-        : `Remaining ${fmtRm(shortfallMyr)} comes from savings`;
+  if (mode === "debt") {
+    withoutShortfallLabel = isBm
+      ? `Keluarga terpaksa tanggung baki hutang atau jual aset`
+      : `Family inherits repayments or may need to sell assets`;
+    withShortfallLabel =
+      shortfallMyr === 0
+        ? surplusMyr > 0
+          ? isBm
+            ? `Hutang selesai 100% · Baki +${fmtRm(surplusMyr)} untuk keluarga`
+            : `100% debts cleared · +${fmtRm(surplusMyr)} surplus left for family`
+          : isBm
+            ? `Hutang selesai 100% dari Hari 1`
+            : `100% of listed debts cleared on Day 1`
+        : isBm
+          ? `Baki hutang ${fmtRm(shortfallMyr)} perlu pelan tambahan`
+          : `Remaining ${fmtRm(shortfallMyr)} debt still open`;
+  } else if (mode === "wealth") {
+    withoutShortfallLabel = isBm
+      ? `Menyimpan sendiri perlukan ~${manualYears} tahun (tanpa gangguan)`
+      : `Saving manually takes ~${manualYears} yrs (if nothing interrupts)`;
+    withShortfallLabel =
+      shortfallMyr === 0
+        ? isBm
+          ? `Matlamat warisan ${fmtRm(exposureTargetMyr)} terkunci dari Hari 1`
+          : `Full ${fmtRm(exposureTargetMyr)} goal locked from Day 1`
+        : isBm
+          ? `Jurang ${fmtRm(shortfallMyr)} jika matlamat penuh ingin dikunci awal`
+          : `${fmtRm(shortfallMyr)} gap to lock the full goal immediately`;
+  } else if (priority === "income_recovery") {
+    withoutShortfallLabel = isBm
+      ? `Simpanan, gaji pasangan & pinjaman peribadi jadi benteng terakhir`
+      : `Savings, spouse income & personal loans carry the care bills`;
+    withShortfallLabel =
+      shortfallMyr === 0
+        ? isBm
+          ? `RM0 jurang - kos pemulihan di rumah terkawal`
+          : `RM0 shortfall - home recovery costs covered`
+        : isBm
+          ? `Baki ${fmtRm(shortfallMyr)} datang dari simpanan keluarga`
+          : `Remaining ${fmtRm(shortfallMyr)} comes from family savings`;
+  } else {
+    withShortfallLabel =
+      shortfallMyr === 0
+        ? isBm
+          ? `RM0 jurang - simpanan anda kekal utuh`
+          : `RM0 shortfall - savings stay intact`
+        : isBm
+          ? `Baki ${fmtRm(shortfallMyr)} ditampung simpanan sendiri`
+          : `Remaining ${fmtRm(shortfallMyr)} comes from savings`;
+  }
 
-  // Subtle comparison hint against another quoted option if available
   let compareHint = "";
   if (visible.options.length >= 2) {
     let bestOtherIdx = -1;
@@ -398,7 +598,7 @@ export function computeBillImpact(
       if (diff > 0) {
         compareHint = isBm
           ? `Ketik ${otherLabel} di atas untuk lihat tambahan +${fmtRm(diff)} perlindungan.`
-          : `Tap ${otherLabel} above to see +${fmtRm(diff)} more coverage on this bill.`;
+          : `Tap ${otherLabel} above to see +${fmtRm(diff)} more coverage here.`;
       } else {
         compareHint = isBm
           ? `${opt.label.split(" - ")[0].trim()} memberi +${fmtRm(Math.abs(diff))} lebih perlindungan berbanding ${otherLabel}.`
@@ -416,8 +616,12 @@ export function computeBillImpact(
     coverMyr,
     coveredMyr,
     shortfallMyr,
+    surplusMyr,
     pct,
     monthsCovered,
+    manualYears,
+    projectedCashValueText: cvInfo.text,
+    projectedCashValueLabel: cvInfo.label,
     coverSourceLabel: sourceLabel,
     fallbackNote,
     withoutShortfallLabel,
@@ -431,35 +635,31 @@ export function detectSuggestedPriority(state: ProposalState, hero: OptionItem, 
   const medMyr = parseMoney(medText);
   const sumMyr = parseMoney(hero.sum_covered_myr);
   const planText = `${hero.plan_name || ""} ${state.plan_name || ""}`.toLowerCase();
+  const hasCi = Boolean(extractCiLumpSum(state, hero, heroIdx));
 
   if (medMyr > 0 && (sumMyr <= 100000 || /medi|shield|evolusi|signature/i.test(planText))) {
     return "hospital_savings";
   }
-  const hasCi = Boolean(extractCiLumpSum(state, hero, heroIdx));
+  if (/majestik|mega\s*plus|legacy|chinta|yaqeen|nova/i.test(planText)) {
+    return "wealth_legacy";
+  }
   if (hasCi && sumMyr >= 100000 && !medText) return "income_recovery";
+  if (sumMyr >= 500000) return "debt_shield";
   return "family_bills";
 }
 
 function relatableDailyAnchor(dailyNum: number, isBm: boolean): string {
   if (dailyNum <= 5) {
-    return isBm
-      ? "Lebih kurang segelas kopi tarik setiap hari."
-      : "Roughly one teh tarik or kopi a day.";
+    return isBm ? "Lebih kurang segelas kopi tarik setiap hari." : "Roughly one teh tarik or kopi a day.";
   }
   if (dailyNum <= 10) {
-    return isBm
-      ? "Kurang daripada kos satu makan tengah hari biasa."
-      : "Less than one casual weekday lunch.";
+    return isBm ? "Kurang daripada kos satu makan tengah hari biasa." : "Less than one casual weekday lunch.";
   }
   if (dailyNum <= 16) {
-    return isBm
-      ? "Lebih kurang satu set makan tengah hari di pejabat."
-      : "About one weekday lunch set.";
+    return isBm ? "Lebih kurang satu set makan tengah hari di pejabat." : "About one weekday lunch set.";
   }
   if (dailyNum <= 25) {
-    return isBm
-      ? "Lebih kurang belanja makan luar sekeluarga seminggu sekali."
-      : "About one café meal and coffee a day.";
+    return isBm ? "Lebih kurang belanja makan luar sekeluarga seminggu sekali." : "About one cafe meal and coffee a day.";
   }
   return isBm
     ? "Menukar sebahagian kecil pendapatan harian menjadi perlindungan pasti."
@@ -515,9 +715,7 @@ export function buildEmotionalStory(
       id: "family_bills",
       kicker: isBm ? "KELUARGA" : "FAMILY",
       title: isBm ? "Komitmen Rumah & Keluarga" : "My Family's Bills",
-      sub: isBm
-        ? "Pastikan rumah & keluarga tidak terputus bekalan jika saya tiada."
-        : "Make sure the home & bills never stop if I'm suddenly gone.",
+      sub: isBm ? "Pastikan bil bulanan rumah terus berjalan jika saya tiada." : "Keep home bills paid if my income stops tomorrow.",
       artKey: "breadwinner-life",
       isSuggested: suggestedPriority === "family_bills",
     },
@@ -525,21 +723,33 @@ export function buildEmotionalStory(
       id: "hospital_savings",
       kicker: isBm ? "SIMPANAN" : "SAVINGS",
       title: isBm ? "Simpanan & Bil Hospital" : "My Hospital Savings",
-      sub: isBm
-        ? "Jangan biarkan satu bil hospital swasta hapuskan simpanan bertahun."
-        : "Don't let one private hospital bill wipe out years of saving.",
+      sub: isBm ? "Jangan biarkan satu bil swasta habiskan simpanan bertahun." : "Stop one hospital bill from wiping years of savings.",
       artKey: "medical-life",
       isSuggested: suggestedPriority === "hospital_savings",
     },
     {
       id: "income_recovery",
-      kicker: isBm ? "PENDAPATAN" : "INCOME",
-      title: isBm ? "Gaji Ketika Pemulihan" : "My Monthly Income",
-      sub: isBm
-        ? "Kad perubatan bayar hospital - siapa bayar bil rumah semasa saya pulih?"
-        : "Medical card pays the hospital - who pays the mortgage while I heal?",
+      kicker: isBm ? "SAKIT KRITIKAL" : "CI LIFESTYLE",
+      title: isBm ? "Penjaga & Kos Pemulihan" : "Recovery & Care Costs",
+      sub: isBm ? "Kerusi roda, penjaga & ubah suai rumah yang kad tidak bayar." : "Caregivers, wheelchairs & home mods medical cards skip.",
       artKey: "ci-life",
       isSuggested: suggestedPriority === "income_recovery",
+    },
+    {
+      id: "debt_shield",
+      kicker: isBm ? "PERISAI HUTANG" : "DEBT SHIELD",
+      title: isBm ? "Hutang & Pinjaman" : "My Family's Debts",
+      sub: isBm ? "Selesaikan rumah, kereta & pinjaman dari Hari 1." : "Clear mortgage, car & loans so family inherits assets.",
+      artKey: "breadwinner-gap",
+      isSuggested: suggestedPriority === "debt_shield",
+    },
+    {
+      id: "wealth_legacy",
+      kicker: isBm ? "WARISAN & HARTA" : "WEALTH & LEGACY",
+      title: isBm ? "Harta & Warisan Masa Depan" : "Future Wealth & Legacy",
+      sub: isBm ? "Kunci dana pendidikan, persaraan & warisan lebih awal." : "Lock Day-1 estate value while building future cash value.",
+      artKey: "legacy-life",
+      isSuggested: suggestedPriority === "wealth_legacy",
     },
   ];
 
@@ -563,12 +773,12 @@ export function buildEmotionalStory(
   let momentHeadline = "";
   let momentSub = "";
   let momentArt: StoryArtKey = "breadwinner-shock";
-  let contrastKicker = "";
+  let contrastKicker = isBm ? "BILA BIL SAMPAI" : "WHEN THE BILL ARRIVES";
   let contrastArt: StoryArtKey = "breadwinner-gap";
-  let withoutBadge = "";
+  let withoutBadge = isBm ? "TANPA PELAN" : "WITHOUT COVER";
   let withoutHeadline = "";
   let withoutLine = "";
-  let withBadge = "";
+  let withBadge = isBm ? `DENGAN ${hero.label.toUpperCase()}` : `WITH ${hero.label.toUpperCase()}`;
   let withHeadline = "";
   let withLine = "";
   let reframeAnchorLabel = "";
@@ -585,50 +795,81 @@ export function buildEmotionalStory(
       ? "Simpanan yang dikumpul bertahun-tahun boleh susut dalam satu minggu kemasukan."
       : "Savings built quietly over years can vanish in one unexpected admission.";
     momentArt = "medical-shock";
-
-    contrastKicker = isBm ? "BILA BIL SAMPAI" : "WHEN THE BILL ARRIVES";
     contrastArt = "medical-gap";
     withoutBadge = isBm ? "TANPA PELAN PERIBADI" : "WITHOUT COVER";
     withoutHeadline = isBm ? "Simpanan sendiri jadi benteng terakhir" : "Your savings take the hit";
     withoutLine = isBm
       ? "Kad syarikat ada had dan tamat bila bertukar kerja atau bersara."
       : "Company cards carry caps and end when you switch jobs or retire.";
-    withBadge = isBm ? `DENGAN ${hero.label.toUpperCase()}` : `WITH ${hero.label.toUpperCase()}`;
     withHeadline = isBm ? `Perisai ${shieldVal} sedia hadapi bil` : `${shieldVal} steps in first`;
-    withLine = isBm
-      ? "Simpanan peribadi anda kekal utuh - fokus penuh pada kesembuhan."
-      : "Your savings stay untouched while you focus on healing.";
-
+    withLine = isBm ? "Simpanan peribadi anda kekal utuh." : "Your savings stay untouched while you heal.";
     reframeAnchorLabel = isBm ? "Perisai Hospital Anda" : "Your Hospital Shield";
     reframeAnchorValue = shieldVal;
     bridgeRowIndices = findRowIndices(visible, [/annual\s*limit|had\s*tahunan|deductible|deduktibel|medical|room|hospital/i]);
   } else if (activePriority === "income_recovery") {
     const cushionVal = fmtRm(ciCoverMyr || sumCoveredMyr);
-    momentKicker = isBm ? "PERKARA YANG SERING TERLEPAS PANDANG" : "A COMMON BLIND SPOT";
+    momentKicker = isBm ? "KOS SEBENAR SELEPAS DISCAJ" : "AFTER THE HOSPITAL BILL";
     momentHeadline = isBm
-      ? `${clientName}, kad perubatan bayar hospital. Siapa bayar bil rumah?`
-      : `${clientName}, your medical card pays the hospital. Who pays the house bills?`;
+      ? `${clientName}, kad perubatan tamat di pintu hospital. Hidup baru bermula di rumah.`
+      : `${clientName}, medical cards stop at the hospital door. Life at home changes overnight.`;
     momentSub = isBm
-      ? "Apabila penyakit kritikal memaksa anda berehat 2 tahun, ansuran bank tetap berjalan."
-      : "When recovery forces you off work for 2 years, the mortgage and groceries never pause.";
+      ? "Kajian Malaysia menunjukkan penjaga, kerusi roda, ubah suai rumah dan fisioterapi jadi kos paling berat."
+      : "Malaysian studies show caregivers, wheelchairs, home ramps, and rehab often outlast the hospital stay.";
     momentArt = "ci-shock";
-
-    contrastKicker = isBm ? "BILA BIL SAMPAI" : "WHEN THE BILL ARRIVES";
+    contrastKicker = isBm ? "KOS GAYA HIDUP PEMULIHAN" : "LIFESTYLE RECOVERY COSTS";
     contrastArt = "ci-gap";
-    withoutBadge = isBm ? "TANPA PELAN PENGGANTI GAJI" : "WITHOUT COVER";
-    withoutHeadline = isBm ? "Pulih dalam tekanan wang" : "Savings drain while recovering";
+    withoutBadge = isBm ? "TANPA TUNAI PEMULIHAN" : "WITHOUT COVER";
+    withoutHeadline = isBm ? "Simpanan & gaji pasangan terbeban" : "Savings & spouse wages carry the load";
     withoutLine = isBm
-      ? "Simpanan kecemasan habis cepat - terpaksa bekerja sebelum pulih sepenuhnya."
-      : "Emergency cash drains fast, piling money stress onto recovery.";
-    withBadge = isBm ? `DENGAN ${hero.label.toUpperCase()}` : `WITH ${hero.label.toUpperCase()}`;
+      ? "Kerusi roda, katil hospital rumah dan penjaga dibayar terus dari poket sendiri."
+      : "Wheelchairs, home beds, and caregivers come directly out of family savings.";
     withHeadline = isBm ? `${cushionVal} tunai terus ke akaun anda` : `${cushionVal} cash directly to you`;
     withLine = isBm
-      ? "Anda kawal setiap ringgit untuk ganti gaji sementara dan sembuh dengan tenang."
-      : "Keep household bills paid calmly while you heal.";
-
-    reframeAnchorLabel = isBm ? "Kusyen Tunai Pemulihan" : "Your Recovery Cash Cushion";
+      ? "Guna mengikut keperluan sebenar pemulihan di rumah."
+      : "Spend it on caregivers, home setup, and recovery calmly.";
+    reframeAnchorLabel = isBm ? "Dana Pemulihan Gaya Hidup" : "Your Lifestyle Recovery Fund";
     reframeAnchorValue = cushionVal;
     bridgeRowIndices = findRowIndices(visible, [/critical\s*illness|\bci\b|penyakit\s*kritikal|death|tpd|sum\s*covered/i]);
+  } else if (activePriority === "debt_shield") {
+    const fundVal = fmtRm(sumCoveredMyr);
+    momentKicker = isBm ? "HUTANG TIDAK HILANG" : "DEBTS DON'T DISAPPEAR";
+    momentHeadline = isBm
+      ? `${clientName}, aset diberi kepada keluarga. Bagaimana dengan hutangnya?`
+      : `${clientName}, assets go to your family. So do the loan payments.`;
+    momentSub = isBm
+      ? "Pinjaman rumah, kereta dan bisnes tetap menuntut bayaran bulanan walaupun gaji sudah berhenti."
+      : "Mortgages, car loans, and business facilities keep billing even after the paycheck stops.";
+    momentArt = "breadwinner-shock";
+    contrastKicker = isBm ? "PENYELESAIAN HUTANG" : "DEBT CLEARANCE CHECK";
+    contrastArt = "breadwinner-gap";
+    withoutHeadline = isBm ? "Keluarga mungkin terpaksa jual aset" : "Family may have to sell assets";
+    withoutLine = frozenLine;
+    withHeadline = isBm ? `${fundVal} sedia langsai hutang` : `${fundVal} clears loans on Day 1`;
+    withLine = estateLine;
+    reframeAnchorLabel = isBm ? "Perisai Bebas Hutang" : "Your Debt Clearance Shield";
+    reframeAnchorValue = fundVal;
+    bridgeRowIndices = findRowIndices(visible, [/death|tpd|sum\s*covered|kematian|khairat|hibah/i]);
+  } else if (activePriority === "wealth_legacy") {
+    const fundVal = fmtRm(sumCoveredMyr);
+    momentKicker = isBm ? "MASA VS HARTA" : "TIME VS CERTAINTY";
+    momentHeadline = isBm
+      ? `${clientName}, menyimpan RM250k sendiri perlukan masa berpuluh tahun.`
+      : `${clientName}, building a lasting estate by hand takes decades.`;
+    momentSub = isBm
+      ? "Satu keputusan hari ini mengunci nilai warisan serta-merta sambil membina nilai tunai jangka panjang."
+      : "One decision today locks your Day-1 estate value immediately while building projected cash value.";
+    momentArt = "legacy-shock";
+    contrastKicker = isBm ? "PERBANDINGAN MATLAMAT HARTA" : "WEALTH & LEGACY CHECK";
+    contrastArt = "legacy-gap";
+    withoutHeadline = isBm ? "Hanya terkumpul jika masa mengizinkan" : "Only grows if time allows";
+    withoutLine = isBm
+      ? "Jika ujian datang awal, simpanan terhenti di separuh jalan."
+      : "If life interrupts early, manual saving stops halfway.";
+    withHeadline = isBm ? `${fundVal} terkunci dari Hari Pertama` : `${fundVal} locked from Day 1`;
+    withLine = estateLine;
+    reframeAnchorLabel = isBm ? "Nilai Warisan Hari Pertama" : "Day-1 Estate Value";
+    reframeAnchorValue = fundVal;
+    bridgeRowIndices = findRowIndices(visible, [/death|tpd|cash\s*value|nilai\s*tunai|maturity|matang/i]);
   } else {
     const fundVal = fmtRm(sumCoveredMyr);
     momentKicker = isBm ? "REALITI HARIAN" : "EVERYDAY REALITY";
@@ -639,16 +880,12 @@ export function buildEmotionalStory(
       ? "Semua keselesaan di rumah berjalan lancar hari ini kerana satu perkara: anda masih ada."
       : "Everything at home runs smoothly today for one simple reason: you are here.";
     momentArt = "breadwinner-shock";
-
-    contrastKicker = isBm ? "BILA BIL SAMPAI" : "WHEN THE BILL ARRIVES";
     contrastArt = "breadwinner-gap";
     withoutBadge = isBm ? "TANPA PELAN KELUARGA" : "WITHOUT COVER";
     withoutHeadline = isBm ? "Keluarga hadapi jurang tunai serta-merta" : "Family scrambles while accounts freeze";
     withoutLine = frozenLine;
-    withBadge = isBm ? `DENGAN ${hero.label.toUpperCase()}` : `WITH ${hero.label.toUpperCase()}`;
     withHeadline = isBm ? `${fundVal} ketenangan sedia dari Hari 1` : `${fundVal} lifeline ready from Day 1`;
     withLine = estateLine;
-
     reframeAnchorLabel = isBm ? "Dana Perlindungan Keluarga" : "Your Family Lifeline";
     reframeAnchorValue = fundVal;
     bridgeRowIndices = findRowIndices(visible, [/death|tpd|sum\s*covered|kematian|khairat|hibah|cash\s*value/i]);

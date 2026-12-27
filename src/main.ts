@@ -16,6 +16,7 @@ import {
   applyCashValueYearsToMatrix,
   buildComparisonMatrix,
   parseYearList,
+  shortProductLabel,
   sortQuotations,
   validateCashValueYearsInput,
 } from "./mpos-parser";
@@ -369,8 +370,13 @@ function updateSpotlight(): void {
   clarity.applyMatrixDecorations(el("tab-sheet"));
   clarity.applyMatrixDecorations(el("present-sheet-host"));
   clarity.renderSpotlightCard(el("preview-spotlight-bar"));
-  clarity.renderSpotlightCard(el("present-daily"));
   const presentOpen = !el("present-overlay").classList.contains("hidden");
+  const presentDaily = el("present-daily");
+  if (presentOpen && clarity.state.presentMode === "matrix") {
+    clarity.renderSpotlightCard(presentDaily);
+  } else if (presentDaily) {
+    presentDaily.hidden = true;
+  }
   clarity.renderDiffCardInto(el("preview-diff-card"), {
     show:
       activeTab === "sheet" &&
@@ -1009,9 +1015,10 @@ el("options-list").addEventListener("click", (e) => {
 el("btn-add-option").addEventListener("click", () => {
   if ((state.options || []).length >= 5) return;
   const idx = state.options.length;
-  const letters = ["A", "B", "C", "D", "E"];
+  const baseName =
+    state.plan_name && !/multi-?plan/i.test(state.plan_name) ? shortProductLabel(state.plan_name) : "Plan";
   state.options.push({
-    label: `Option ${letters[idx]}`,
+    label: `${baseName} ${idx + 1}`,
     sum_covered_myr: "",
     monthly_myr: "",
     annual_myr: "",
@@ -1564,7 +1571,7 @@ function buildBlankState(): ProposalState {
     custom_fields: [],
     parse_warnings: [],
     options: [
-      { label: "Option A", monthly_myr: "", annual_myr: "", sum_covered_myr: "", recommended: false, highlights: [] },
+      { label: "Plan 1", monthly_myr: "", annual_myr: "", sum_covered_myr: "", recommended: false, highlights: [] },
     ],
     matrix_rows: [],
   };

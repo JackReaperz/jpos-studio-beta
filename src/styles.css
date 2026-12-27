@@ -4758,21 +4758,32 @@ td.is-rec-col { background: var(--th-row-tint); }
 }
 .sp-active-tag:hover { background: rgba(244, 63, 94, 0.2); border-color: #F43F5E; color: #FECDD3; }
 
-/* Floating Semantic Diff Card (Green = better for customer, Red = cost up / cover down) */
+/* Floating Semantic Diff Card (Moveable + Resizable, Green = better for customer, Red = cost up / cover down) */
+#present-daily {
+  position: fixed;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 225;
+}
 .floating-diff-card {
-  position: sticky;
-  bottom: 12px;
-  margin: 8px 12px 4px auto;
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  margin: 0;
   width: min(396px, calc(100vw - 24px));
-  max-width: calc(100% - 16px);
+  min-width: 260px;
+  min-height: 180px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 24px);
   overflow: hidden;
   box-sizing: border-box;
-  z-index: 35;
+  z-index: 95;
   background: rgba(7, 20, 24, 0.96);
   color: #F8FAFC;
   border: 1px solid rgba(45, 212, 191, 0.45);
   border-radius: 14px;
-  padding: 11px 13px;
+  padding: 11px 13px 14px;
   backdrop-filter: blur(12px);
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
   display: flex;
@@ -4782,9 +4793,15 @@ td.is-rec-col { background: var(--th-row-tint); }
 .floating-diff-card.is-present {
   position: fixed;
   right: 16px;
-  bottom: 70px;
+  bottom: 72px;
   margin: 0;
   z-index: 230;
+}
+.floating-diff-card.is-dragging,
+.floating-diff-card.is-resizing {
+  user-select: none;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+  border-color: #2DD4BF;
 }
 .floating-diff-card.hidden { display: none !important; }
 .fdc-head {
@@ -4792,6 +4809,16 @@ td.is-rec-col { background: var(--th-row-tint); }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  cursor: grab;
+  touch-action: none;
+  padding-bottom: 2px;
+}
+.floating-diff-card.is-dragging .fdc-head { cursor: grabbing; }
+.fdc-grip {
+  color: #64748B;
+  font-size: 12px;
+  letter-spacing: -1px;
+  margin-right: 3px;
 }
 .fdc-title {
   font-family: "JetBrains Mono", monospace;
@@ -4799,6 +4826,8 @@ td.is-rec-col { background: var(--th-row-tint); }
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #2DD4BF;
+  display: inline-flex;
+  align-items: center;
 }
 .fdc-head-btns { display: flex; gap: 4px; }
 .fdc-swap, .fdc-close {
@@ -4890,14 +4919,130 @@ td.is-rec-col { background: var(--th-row-tint); }
 .fdc-rows {
   display: flex;
   flex-direction: column;
-  max-height: 185px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 220px;
   overflow-y: auto;
+}
+.floating-diff-card[style*="height"] .fdc-rows {
+  max-height: none;
 }
 .fdc-empty { font-size: 11px; color: #94A3B8; padding: 6px 0; }
 .fdc-foot {
   font-size: 10px;
   color: #94A3B8;
   text-align: center;
+  padding-right: 14px;
+}
+.fdc-resize-handle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background:
+    linear-gradient(135deg, transparent 45%, rgba(148, 163, 184, 0.55) 46%, rgba(148, 163, 184, 0.55) 54%, transparent 55%),
+    linear-gradient(135deg, transparent 66%, rgba(45, 212, 191, 0.75) 67%, rgba(45, 212, 191, 0.75) 75%, transparent 76%);
+  border-radius: 0 0 10px 0;
+}
+
+/* High-Contrast Inline "Before vs After" Diffs Directly Inside the Matrix Table */
+.proposal-sheet.is-diff-mode .is-diff-other-col {
+  opacity: 0.34;
+  transition: opacity 160ms ease;
+}
+.proposal-sheet.is-diff-mode th.is-diff-from-col {
+  box-shadow: inset 0 3px 0 #64748B;
+}
+.proposal-sheet.is-diff-mode th.is-diff-to-col {
+  box-shadow: inset 0 3px 0 #00A9B5;
+}
+.mx-diff-role-badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.mx-diff-role-badge.is-before {
+  background: #334155;
+  color: #F8FAFC;
+  border: 1px solid #64748B;
+}
+.mx-diff-role-badge.is-after {
+  background: #0F766E;
+  color: #FFFFFF;
+  border: 1px solid #2DD4BF;
+}
+.mx-diff-role-badge.is-after.is-good {
+  background: #047857;
+  color: #ECFDF5;
+  border-color: #34D399;
+}
+.mx-diff-role-badge.is-after.is-bad {
+  background: #BE123C;
+  color: #FFF1F2;
+  border-color: #FB7185;
+}
+.proposal-sheet.is-diff-mode td.is-diff-cell-before {
+  background-color: rgba(100, 116, 139, 0.12) !important;
+  color: #334155;
+}
+.proposal-sheet.is-diff-mode td.is-diff-cell-after.is-diff-good {
+  background-color: #DCFCE7 !important;
+  box-shadow: inset 3px 0 0 #059669;
+  color: #064E3B;
+  font-weight: 700;
+}
+.proposal-sheet.is-diff-mode td.is-diff-cell-after.is-diff-bad {
+  background-color: #FFE4E6 !important;
+  box-shadow: inset 3px 0 0 #E11D48;
+  color: #881337;
+  font-weight: 700;
+}
+.proposal-sheet.is-diff-mode td.is-diff-cell-after.is-diff-neutral {
+  background-color: #E0F2FE !important;
+  box-shadow: inset 3px 0 0 #0284C7;
+  color: #0C4A6E;
+  font-weight: 700;
+}
+.mx-diff-delta {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.mx-diff-delta.is-good {
+  background: #059669;
+  color: #FFFFFF;
+}
+.mx-diff-delta.is-bad {
+  background: #E11D48;
+  color: #FFFFFF;
+}
+.mx-diff-delta.is-neutral {
+  background: #0369A1;
+  color: #FFFFFF;
+}
+@media print {
+  .mx-diff-role-badge,
+  .mx-diff-delta,
+  .floating-diff-card {
+    display: none !important;
+  }
 }
 
 @media screen and (max-width: 780px) {

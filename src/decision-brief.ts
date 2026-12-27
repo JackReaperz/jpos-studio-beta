@@ -25,6 +25,7 @@ export type ObjectionId =
 export type DiffPolarity = "good" | "bad" | "neutral";
 
 export interface DiffRowEntry {
+  rowIdx: number;
   label: string;
   fromVal: string;
   toVal: string;
@@ -47,6 +48,7 @@ export interface SemanticDiffSummary {
   dailyDeltaText: string;
   monthlyPolarity: DiffPolarity;
   rows: DiffRowEntry[];
+  allRows: DiffRowEntry[];
   hiddenSameCount: number;
 }
 
@@ -134,7 +136,7 @@ function parseMoney(v: unknown): number {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v !== "string") return 0;
   const s = v.trim();
-  if (!s || s === "-" || s === "—" || s === "–") return 0;
+  if (!s || s === "-" || s === "\u2014" || s === "\u2013") return 0;
   const million = s.match(/([\d,.]+)\s*(?:mil|million|m\b|juta)/i);
   if (million) {
     const n = Number(million[1].replace(/,/g, ""));
@@ -810,7 +812,7 @@ export function buildSemanticDiff(
   const costRows: DiffRowEntry[] = [];
   let hiddenSameCount = 0;
 
-  visible.matrix_rows.forEach((row) => {
+  visible.matrix_rows.forEach((row, rowIdx) => {
     if (row.merge_same || /\bbalancer\b/i.test(row.label)) {
       hiddenSameCount++;
       return;
@@ -834,6 +836,7 @@ export function buildSemanticDiff(
       if (fNum > 0 && tNum > 0 && fNum !== tNum) {
         const d = tNum - fNum;
         costRows.push({
+          rowIdx,
           label,
           fromVal: fromDisplay,
           toVal: toDisplay,
@@ -853,6 +856,7 @@ export function buildSemanticDiff(
         cvRows.push({
           yearNum,
           entry: {
+            rowIdx,
             label,
             fromVal: fromDisplay,
             toVal: toDisplay,
@@ -865,6 +869,7 @@ export function buildSemanticDiff(
         cvRows.push({
           yearNum,
           entry: {
+            rowIdx,
             label,
             fromVal: fromDisplay,
             toVal: toDisplay,
@@ -877,6 +882,7 @@ export function buildSemanticDiff(
         cvRows.push({
           yearNum,
           entry: {
+            rowIdx,
             label,
             fromVal: fromDisplay,
             toVal: toDisplay,
@@ -892,6 +898,7 @@ export function buildSemanticDiff(
     // Benefit rows
     if (!fVal && tVal) {
       benefitRows.push({
+        rowIdx,
         label,
         fromVal: fromDisplay,
         toVal: toDisplay,
@@ -901,6 +908,7 @@ export function buildSemanticDiff(
       });
     } else if (fVal && !tVal) {
       benefitRows.push({
+        rowIdx,
         label,
         fromVal: fromDisplay,
         toVal: toDisplay,
@@ -911,6 +919,7 @@ export function buildSemanticDiff(
     } else if (fNum > 0 && tNum > 0 && fNum !== tNum) {
       const d = tNum - fNum;
       benefitRows.push({
+        rowIdx,
         label,
         fromVal: fromDisplay,
         toVal: toDisplay,
@@ -920,6 +929,7 @@ export function buildSemanticDiff(
       });
     } else if (isIncludedVal(tVal) && !isIncludedVal(fVal)) {
       benefitRows.push({
+        rowIdx,
         label,
         fromVal: fromDisplay,
         toVal: toDisplay,
@@ -929,6 +939,7 @@ export function buildSemanticDiff(
       });
     } else if (isIncludedVal(fVal) && !isIncludedVal(tVal)) {
       benefitRows.push({
+        rowIdx,
         label,
         fromVal: fromDisplay,
         toVal: toDisplay,
@@ -938,6 +949,7 @@ export function buildSemanticDiff(
       });
     } else {
       benefitRows.push({
+        rowIdx,
         label,
         fromVal: fromDisplay,
         toVal: toDisplay,
@@ -949,9 +961,10 @@ export function buildSemanticDiff(
   });
 
   cvRows.sort((a, b) => b.yearNum - a.yearNum);
+  const allRows: DiffRowEntry[] = [...benefitRows, ...cvRows.map((x) => x.entry), ...costRows];
   const seen = new Set<string>();
   const rows: DiffRowEntry[] = [];
-  for (const r of [...benefitRows, ...cvRows.map((x) => x.entry), ...costRows]) {
+  for (const r of allRows) {
     if (seen.has(r.label)) continue;
     seen.add(r.label);
     rows.push(r);
@@ -972,6 +985,7 @@ export function buildSemanticDiff(
     dailyDeltaText,
     monthlyPolarity,
     rows,
+    allRows,
     hiddenSameCount,
   };
 }

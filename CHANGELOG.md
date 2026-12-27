@@ -1,5 +1,18 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.3.0-beta.6 (2026-12-27) - "Product-Name Columns, Inline Table Diffs, Moveable Diff Card & Name Formatting"
+
+### New & Improved
+- **Product-Name Column Labels (`Evo 1`, `Evo 2`, `Nova 1`, `Nova 2`, `Chinta`):** Replaced generic `Option A / B / C / D` auto-labels with short product names so you and clients can scan plans instantly (unique plans show as `Chinta`; duplicates auto-number as `Evo 1`, `Evo 2`).
+- **Auto-Capitalized Client Names & Title-Case Honorifics:** Extracted PDF client names now auto-capitalize cleanly (`ahmad razak` / `AHMAD RAZAK` -> `Ahmad Razak`, keeping `bin` / `binti` / `a/l` lowercase) and convert ALL-CAPS honorifics (`MR`, `MRS`, `ENCIK`, `PUAN`, `DR`, etc.) to normal first-letter capitalization (`Mr`, `Mrs`, `Encik`).
+- **Moveable & Resizable Plan Difference Window:** Drag the `PLAN DIFFERENCE` header bar anywhere on screen (mouse or touch) and resize from the bottom-right corner handle so it never covers the matrix or skin.
+- **High-Contrast Inline "Before vs After" Table Diffs:** Turning on `Diffs Only` now tags the compared columns with **BEFORE** and **AFTER** header badges (including the monthly delta) and highlights every changed `AFTER` cell directly inside the matrix with bright green/red delta badges matching the Plan Difference card.
+
+### Fixed
+- **Present Mode Daily Cost Breakdown Restored:** Moved `#present-daily` outside `.present-hud`'s horizontal scroll container so tapping any plan column in Present Mode reliably displays the floating daily cost estimate and delta chips again.
+
+---
+
 ## Patch v4.3.0-beta.5 (2026-12-27) - "Full GETB Plan & Rider Code Catalog"
 
 ### New & Improved

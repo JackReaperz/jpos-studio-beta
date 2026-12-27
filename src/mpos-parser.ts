@@ -53,6 +53,80 @@ export function cleanNumber(str: unknown): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+const LOWERCASE_NAME_PARTICLES = new Set(["bin", "binti", "bt", "bt.", "a/l", "a/p", "s/o", "d/o"]);
+
+const HONORIFIC_RE =
+  /^(?:mr|mrs|ms|miss|encik|en|puan|pn|cik|dr|dato|dato'|datuk|haji|hj|hajah|hjh|prof|ir|ustaz|ustazah)\.?$/i;
+
+function titleCaseToken(token: string): string {
+  return token
+    .split(/([-'])/)
+    .map((part) => {
+      if (part === "-" || part === "'" || !part) return part;
+      return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+    })
+    .join("");
+}
+
+export function formatClientName(raw: string): string {
+  const cleaned = String(raw || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+
+  return cleaned
+    .split(" ")
+    .map((word, idx) => {
+      const lower = word.toLowerCase();
+      if (idx > 0 && LOWERCASE_NAME_PARTICLES.has(lower)) {
+        return lower;
+      }
+      if (HONORIFIC_RE.test(word)) {
+        return titleCaseToken(word);
+      }
+      const hasUpper = /[A-Z]/.test(word);
+      const hasLower = /[a-z]/.test(word);
+      // Preserve intentional mixed-case surnames like McDonald or DeSilva
+      if (hasUpper && hasLower && /^[A-Z]/.test(word)) {
+        return word;
+      }
+      return titleCaseToken(word);
+    })
+    .join(" ");
+}
+
+export function shortProductLabel(planName: string): string {
+  const cleaned = String(planName || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "Plan";
+
+  const stripped = cleaned
+    .replace(/\s*\([^)]*\)\s*/g, " ")
+    .replace(/^(?:i-?Great|Great\s+Eastern(?:\s+Takaful|\s+Life)?)\s+/i, "")
+    .replace(/\s+Basic$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return stripped || cleaned;
+}
+
+export function buildProductOptionLabels(items: Array<{ plan_name?: string }>): string[] {
+  const bases = items.map((it) => shortProductLabel(it.plan_name || ""));
+  const totals = new Map<string, number>();
+  for (const base of bases) {
+    const key = base.toLowerCase();
+    totals.set(key, (totals.get(key) || 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return bases.map((base) => {
+    const key = base.toLowerCase();
+    if ((totals.get(key) || 0) <= 1) return base;
+    const count = (seen.get(key) || 0) + 1;
+    seen.set(key, count);
+    return `${base} ${count}`;
+  });
+}
+
 function titleCasePhrase(str: string): string {
   return String(str || "")
     .trim()
@@ -163,7 +237,7 @@ export function extractClientProfile(page2Items: PdfTextItem[]) {
   const readProfileField = (re: RegExp) =>
     getFieldAfterLabel(profileRows, re, profileMaxX) || getFieldAfterLabel(p2Rows, re, 300);
 
-  const clientName = readProfileField(/^Name(?:\s*:|$)/i);
+  const clientName = formatClientName(readProfileField(/^Name(?:\s*:|$)/i));
   const gender = readProfileField(/^Gender/i);
   const ageStr = readProfileField(/^Age Next Birthday/i);
   const ageNum: number | "" = Number(ageStr) || "";
@@ -1930,21 +2004,11 @@ export function mergeParsedFiles(parsedList: ParsedQuotation[]): ProposalState |
   const sorted = sortQuotations(parsedList);
   const isMultiPlan = hasMultiplePlans(sorted);
 
-  const presets: Record<number, string[]> = {
-    1: ["Option 1"],
-    2: ["Option A - Core", "Option B - Enhanced"],
-    3: ["Option A - Core", "Option B - Balanced", "Option C - Max Shield"],
-    4: ["Option A - Core", "Option B - Balanced", "Option C - Enhanced", "Option D - Max Shield"],
-    5: ["Option A - Core", "Option B - Plus", "Option C - Balanced", "Option D - Enhanced", "Option E - Max Shield"],
-  };
-  const letters = ["A", "B", "C", "D", "E"];
-  const optionNames = presets[sorted.length] || presets[5];
+  const optionLabels = buildProductOptionLabels(sorted);
   const recIdx = sorted.length === 1 ? 0 : sorted.length <= 3 ? 1 : 2;
 
   const options: OptionItem[] = sorted.map((item, idx) => ({
-    label: isMultiPlan
-      ? `Option ${letters[idx] || idx + 1} - ${item.plan_name || "Plan"}`
-      : optionNames[idx] || `Option ${idx + 1}`,
+    label: optionLabels[idx] || `Plan ${idx + 1}`,
     plan_name: item.plan_name || "",
     plan_theme: item.plan_theme,
     sum_covered_myr: item.sum_covered_myr,

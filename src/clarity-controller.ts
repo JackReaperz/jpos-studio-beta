@@ -1,4 +1,4 @@
-import { getDiffRowIndices, getObjectionBank, type ObjectionId } from "./decision-brief";
+import { buildSemanticDiff, getDiffRowIndices, getObjectionBank, type ObjectionId } from "./decision-brief";
 import {
   buildSpotlightChipsHtml,
   exportSpouseSheetPdf,
@@ -133,10 +133,41 @@ export function createClarityController(getState: () => ProposalState) {
     const state = getState();
     ensureValidIndices(state);
 
+    // Clean up any previously injected inline Before-vs-After badges & classes
+    host.querySelectorAll(".mx-diff-role-badge, .mx-diff-delta").forEach((n) => n.remove());
+    host
+      .querySelectorAll<HTMLElement>(
+        ".is-diff-from-col, .is-diff-to-col, .is-diff-other-col, .is-diff-cell-before, .is-diff-cell-after, .is-diff-good, .is-diff-bad, .is-diff-neutral",
+      )
+      .forEach((n) => {
+        n.classList.remove(
+          "is-diff-from-col",
+          "is-diff-to-col",
+          "is-diff-other-col",
+          "is-diff-cell-before",
+          "is-diff-cell-after",
+          "is-diff-good",
+          "is-diff-bad",
+          "is-diff-neutral",
+        );
+      });
+    const sheetEl = host.querySelector<HTMLElement>(".proposal-sheet");
+    const activeDiff =
+      c.diffsOnly && visibleOptions(state).length >= 2
+        ? buildSemanticDiff(state, c.diffFromIdx, c.diffToIdx)
+        : null;
+    sheetEl?.classList.toggle("is-diff-mode", Boolean(activeDiff));
+
     host.querySelectorAll<HTMLElement>("[data-col-idx]:not([data-merged])").forEach((cell) => {
-      const focused = c.spotlightColIdx !== null && Number(cell.dataset.colIdx) === c.spotlightColIdx;
+      const colIdx = Number(cell.dataset.colIdx);
+      const focused = c.spotlightColIdx !== null && colIdx === c.spotlightColIdx;
       cell.classList.toggle("is-spotlight-col", focused);
       cell.classList.toggle("is-dimmed-col", c.spotlightColIdx !== null && !focused);
+      if (activeDiff) {
+        cell.classList.toggle("is-diff-from-col", colIdx === activeDiff.fromIdx);
+        cell.classList.toggle("is-diff-to-col", colIdx === activeDiff.toIdx);
+        cell.classList.toggle("is-diff-other-col", colIdx !== activeDiff.fromIdx && colIdx !== activeDiff.toIdx);
+      }
     });
 
     const bridgeSet = new Set(c.bridgeHighlightRows);
@@ -155,6 +186,31 @@ export function createClarityController(getState: () => ProposalState) {
             : undefined
         : undefined;
     const identicalSet = c.diffsOnly ? new Set(getDiffRowIndices(state, diffPair).identical) : null;
+    const rowDiffMap = activeDiff ? new Map(activeDiff.allRows.map((r) => [r.rowIdx, r])) : null;
+    const isBm = state.doc_lang === "bm";
+
+    // Inject BEFORE / AFTER header badges + monthly price delta directly on the matrix table
+    if (activeDiff) {
+      const fromTh = host.querySelector<HTMLElement>(`thead th[data-col-idx="${activeDiff.fromIdx}"]`);
+      const toTh = host.querySelector<HTMLElement>(`thead th[data-col-idx="${activeDiff.toIdx}"]`);
+      if (fromTh) {
+        const badge = document.createElement("div");
+        badge.className = "mx-diff-role-badge is-before";
+        badge.textContent = isBm ? "SEBELUM" : "BEFORE";
+        fromTh.prepend(badge);
+      }
+      if (toTh) {
+        const badge = document.createElement("div");
+        badge.className = `mx-diff-role-badge is-after is-${activeDiff.monthlyPolarity}`;
+        const priceSuffix =
+          activeDiff.monthlyDeltaText && activeDiff.monthlyDeltaText !== "Same" && activeDiff.monthlyDeltaText !== "Sama"
+            ? ` · ${activeDiff.monthlyDeltaText}`
+            : "";
+        badge.textContent = `${isBm ? "SELEPAS" : "AFTER"}${priceSuffix}`;
+        toTh.prepend(badge);
+      }
+    }
+
     host.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach((tr) => {
       const cell = tr.querySelector<HTMLElement>("td[data-row-idx]");
       if (!cell) {
@@ -163,6 +219,22 @@ export function createClarityController(getState: () => ProposalState) {
       }
       const idx = Number(cell.dataset.rowIdx);
       tr.classList.toggle("is-diff-identical-row", Boolean(identicalSet && identicalSet.has(idx)));
+
+      if (activeDiff && rowDiffMap && rowDiffMap.has(idx)) {
+        const entry = rowDiffMap.get(idx)!;
+        const fromTd = tr.querySelector<HTMLElement>(`td[data-col-idx="${activeDiff.fromIdx}"]:not([data-merged])`);
+        const toTd = tr.querySelector<HTMLElement>(`td[data-col-idx="${activeDiff.toIdx}"]:not([data-merged])`);
+        if (fromTd) {
+          fromTd.classList.add("is-diff-cell-before");
+        }
+        if (toTd) {
+          toTd.classList.add("is-diff-cell-after", `is-diff-${entry.polarity}`);
+          const pill = document.createElement("span");
+          pill.className = `mx-diff-delta is-${entry.polarity}`;
+          pill.textContent = entry.deltaText;
+          toTd.appendChild(pill);
+        }
+      }
     });
   }
 

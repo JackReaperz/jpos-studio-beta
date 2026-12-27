@@ -126,8 +126,8 @@ export function renderFloatingDiffCard(
         .join("")
     : `<div class="fdc-empty">${isBm ? "Tiada perubahan manfaat lain." : "No other row differences."}</div>`;
 
-  host.innerHTML = `<div class="fdc-head">
-      <span class="fdc-title">${isBm ? "PERBEZAAN PELAN" : "PLAN DIFFERENCE"}</span>
+  host.innerHTML = `<div class="fdc-head" data-fdc-drag="1" title="${isBm ? "Seret untuk alih" : "Drag to move"}">
+      <span class="fdc-title"><span class="fdc-grip" aria-hidden="true">&#8942;&#8942;</span> ${isBm ? "PERBEZAAN PELAN" : "PLAN DIFFERENCE"}</span>
       <div class="fdc-head-btns">
         <button type="button" class="fdc-swap" data-fdc-swap="1" title="${isBm ? "Tukar arah" : "Swap plans"}">&#8644;</button>
         <button type="button" class="fdc-close" data-fdc-close="1" aria-label="Close">&times;</button>
@@ -148,7 +148,107 @@ export function renderFloatingDiffCard(
       isBm
         ? `${diff.hiddenSameCount} baris sama dimalapkan · Hijau = kelebihan pelanggan`
         : `${diff.hiddenSameCount} same rows dimmed · Green = better for you`
-    }</div>`;
+    }</div>
+    <div class="fdc-resize-handle" data-fdc-resize="1" title="${isBm ? "Seret untuk ubah saiz" : "Drag to resize"}" aria-hidden="true"></div>`;
+
+  // Restore persisted user drag position & size (clamped to current viewport)
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (host.dataset.dragWidth) {
+    const w = Math.max(260, Math.min(vw - 16, Number(host.dataset.dragWidth)));
+    host.style.width = `${w}px`;
+  }
+  if (host.dataset.dragHeight) {
+    const h = Math.max(180, Math.min(vh - 24, Number(host.dataset.dragHeight)));
+    host.style.height = `${h}px`;
+  }
+  if (host.dataset.dragLeft && host.dataset.dragTop) {
+    const rect = host.getBoundingClientRect();
+    const clampedL = Math.max(8, Math.min(vw - Math.max(rect.width, 260) - 8, Number(host.dataset.dragLeft)));
+    const clampedT = Math.max(8, Math.min(vh - Math.max(rect.height, 140) - 8, Number(host.dataset.dragTop)));
+    host.style.left = `${clampedL}px`;
+    host.style.top = `${clampedT}px`;
+    host.style.right = "auto";
+    host.style.bottom = "auto";
+  }
+
+  // Pointer drag-to-move on header
+  const dragHead = host.querySelector<HTMLElement>("[data-fdc-drag]");
+  dragHead?.addEventListener("pointerdown", (e) => {
+    if ((e.target as HTMLElement).closest("button, select, input")) return;
+    e.preventDefault();
+    const rect = host.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origLeft = rect.left;
+    const origTop = rect.top;
+    host.style.left = `${origLeft}px`;
+    host.style.top = `${origTop}px`;
+    host.style.right = "auto";
+    host.style.bottom = "auto";
+    host.classList.add("is-dragging");
+    dragHead.setPointerCapture(e.pointerId);
+
+    const onMove = (ev: PointerEvent) => {
+      const maxL = Math.max(8, window.innerWidth - rect.width - 8);
+      const maxT = Math.max(8, window.innerHeight - rect.height - 8);
+      const nextL = Math.max(8, Math.min(maxL, origLeft + (ev.clientX - startX)));
+      const nextT = Math.max(8, Math.min(maxT, origTop + (ev.clientY - startY)));
+      host.style.left = `${nextL}px`;
+      host.style.top = `${nextT}px`;
+      host.dataset.dragLeft = String(Math.round(nextL));
+      host.dataset.dragTop = String(Math.round(nextT));
+    };
+    const onUp = () => {
+      host.classList.remove("is-dragging");
+      dragHead.removeEventListener("pointermove", onMove);
+      dragHead.removeEventListener("pointerup", onUp);
+      dragHead.removeEventListener("pointercancel", onUp);
+    };
+    dragHead.addEventListener("pointermove", onMove);
+    dragHead.addEventListener("pointerup", onUp);
+    dragHead.addEventListener("pointercancel", onUp);
+  });
+
+  // Pointer corner resize handle (mouse + touch)
+  const resizeHandle = host.querySelector<HTMLElement>("[data-fdc-resize]");
+  resizeHandle?.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = host.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origW = rect.width;
+    const origH = rect.height;
+    host.style.left = `${rect.left}px`;
+    host.style.top = `${rect.top}px`;
+    host.style.right = "auto";
+    host.style.bottom = "auto";
+    host.dataset.dragLeft = String(Math.round(rect.left));
+    host.dataset.dragTop = String(Math.round(rect.top));
+    host.classList.add("is-resizing");
+    resizeHandle.setPointerCapture(e.pointerId);
+
+    const onMove = (ev: PointerEvent) => {
+      const maxW = Math.min(640, window.innerWidth - rect.left - 8);
+      const maxH = Math.min(640, window.innerHeight - rect.top - 8);
+      const nextW = Math.max(260, Math.min(maxW, origW + (ev.clientX - startX)));
+      const nextH = Math.max(180, Math.min(maxH, origH + (ev.clientY - startY)));
+      host.style.width = `${nextW}px`;
+      host.style.height = `${nextH}px`;
+      host.dataset.dragWidth = String(Math.round(nextW));
+      host.dataset.dragHeight = String(Math.round(nextH));
+    };
+    const onUp = () => {
+      host.classList.remove("is-resizing");
+      resizeHandle.removeEventListener("pointermove", onMove);
+      resizeHandle.removeEventListener("pointerup", onUp);
+      resizeHandle.removeEventListener("pointercancel", onUp);
+    };
+    resizeHandle.addEventListener("pointermove", onMove);
+    resizeHandle.addEventListener("pointerup", onUp);
+    resizeHandle.addEventListener("pointercancel", onUp);
+  });
 
   const selFrom = host.querySelector<HTMLSelectElement>("[data-fdc-from]");
   const selTo = host.querySelector<HTMLSelectElement>("[data-fdc-to]");

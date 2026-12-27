@@ -9,7 +9,12 @@ import {
   validateProductCatalog,
 } from "../src/product-catalog";
 import { KeywordScanner, defaultKeywordScanner } from "../src/keyword-scanner";
-import { buildComparisonMatrix, mergeParsedFiles } from "../src/mpos-parser";
+import {
+  buildComparisonMatrix,
+  buildProductOptionLabels,
+  formatClientName,
+  mergeParsedFiles,
+} from "../src/mpos-parser";
 import { buildRedactedDebugPayload, isDebugMode, scrubPiiText } from "../src/debug-inspector";
 import { buildNanoBananaPrompt, buildSummarySheetHtml } from "../src/proposal-renderer";
 import type { ParsedQuotation } from "../src/types";
@@ -322,6 +327,30 @@ describe("v4.2.0 PDPA-Safe ?debug=1 Layout Inspector", () => {
     expect(scrubbed).not.toContain("880101-14-5566");
     expect(scrubbed).not.toContain("012-3456789");
     expect(scrubbed).not.toContain("siti@mail.com");
+  });
+
+  it("auto-capitalizes PDF client names and normalizes ALL-CAPS honorifics", () => {
+    expect(formatClientName("MR AHMAD BIN RAZAK")).toBe("Mr Ahmad bin Razak");
+    expect(formatClientName("MRS. SITI NUR-AZIZAH BINTI ALI")).toBe("Mrs. Siti Nur-Azizah binti Ali");
+    expect(formatClientName("ENCIK muhammad faiz")).toBe("Encik Muhammad Faiz");
+    expect(formatClientName("ahmad razak")).toBe("Ahmad Razak");
+    expect(formatClientName("SURESH A/L KUMAR")).toBe("Suresh a/l Kumar");
+    expect(formatClientName("Miss Pei")).toBe("Miss Pei");
+  });
+
+  it("names columns with concise product labels (Evo 1, Evo 2, Nova 1, Nova 2, Chinta)", () => {
+    expect(
+      buildProductOptionLabels([
+        { plan_name: "i-Great Evo (i-Medi Evolusi)" },
+        { plan_name: "i-Great Evo (i-Medi Signature)" },
+        { plan_name: "i-Great Nova" },
+        { plan_name: "i-Great Nova" },
+        { plan_name: "i-Great Chinta" },
+      ]),
+    ).toEqual(["Evo 1", "Evo 2", "Nova 1", "Nova 2", "Chinta"]);
+
+    const single = mergeParsedFiles([makeSampleQuote({ plan_name: "i-Great Chinta" })])!;
+    expect(single.options[0].label).toBe("Chinta");
   });
 
   it("ensures zero em dashes in product-catalog.json and CHANGELOG.md (including v4.2.0)", () => {

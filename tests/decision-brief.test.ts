@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildDecisionBrief,
   buildPlanStrengths,
+  buildSemanticDiff,
   buildSpotlightDelta,
   classifyMatrixRow,
   extractCiLumpSum,
@@ -144,5 +145,53 @@ describe("v4.3.0-beta.1 Decision Brief, Visual Spotlight & Spouse Sheet", () => 
     expect(html).toContain("RINGKASAN UNTUK DIKONGSI DI RUMAH");
     expect(html).toContain("DUA SOALAN YANG MUNGKIN ANDA TERFIKIR");
     expect(html).toContain("Bila Anda Sedia:");
+  });
+
+  it("computes bidirectional Green/Red semantic diffs from customer perspective", () => {
+    const mega = makeMegaPlusFixture();
+    // Upgrading Option A (RM200) -> Option B (RM266.70): price RED (bad), cash value GREEN (good)
+    const up = buildSemanticDiff(mega, 0, 1)!;
+    expect(up.monthlyPolarity).toBe("bad");
+    expect(up.monthlyDeltaText).toBe("+RM66.70/mo");
+    const upCv = up.rows.find((r) => r.label === "Yr 20 CV")!;
+    expect(upCv.polarity).toBe("good");
+    const upCost = up.rows.find((r) => r.label === "Total Contribution")!;
+    expect(upCost.polarity).toBe("bad");
+
+    // Downgrading Option B (RM266.70) -> Option A (RM200): price GREEN (good), cash value RED (bad)
+    const down = buildSemanticDiff(mega, 1, 0)!;
+    expect(down.monthlyPolarity).toBe("good");
+    expect(down.monthlyDeltaText).toBe("-RM66.70/mo");
+    const downCv = down.rows.find((r) => r.label === "Yr 20 CV")!;
+    expect(downCv.polarity).toBe("bad");
+    const downCost = down.rows.find((r) => r.label === "Total Contribution")!;
+    expect(downCost.polarity).toBe("good");
+  });
+
+  it("supports 10-objection bank (Takaful Shariah vs Conventional PIDM), 4 selected Q&As, and Dual-Coding SVG icons", () => {
+    const tak = makeMegaPlusFixture();
+    const takBank = getObjectionBank(tak, 0);
+    expect(takBank.all).toHaveLength(10);
+    const shariah = takBank.all.find((o) => o.id === "shariah_regulation")!;
+    expect(shariah.answer).toContain("Shariah");
+    expect(shariah.answer).not.toContain("PIDM");
+
+    const convBank = getObjectionBank({ ...tak, product_line: "conventional" }, 0);
+    expect(convBank.all).toHaveLength(10);
+    const pidm = convBank.all.find((o) => o.id === "shariah_regulation")!;
+    expect(pidm.answer).toContain("PIDM");
+    expect(pidm.answer).not.toContain("Shariah");
+
+    const html4 = buildSpouseSheetHtml(tak, 1, [
+      "budget_tight",
+      "claim_approval",
+      "cancel_early",
+      "shariah_regulation",
+    ]);
+    expect(html4).toContain("sp-qa-count-4");
+    expect(html4).toContain("FOUR QUESTIONS YOU MIGHT BE WONDERING");
+    expect(html4).toContain("dc-icon-svg");
+    expect(html4).toContain("sp-greet-icon");
+    expect(html4).not.toMatch(/[\u2013\u2014]/);
   });
 });

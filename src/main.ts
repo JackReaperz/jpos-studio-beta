@@ -333,13 +333,18 @@ function scaleSheetToViewport(): void {
 
 function syncDiffButtons(): void {
   const on = clarity.state.diffsOnly;
+  const visCount = state.options.filter((o) => !o.hidden).length;
+  const showPreviewDiff = activeTab === "sheet" && clarity.state.previewMode === "matrix" && visCount >= 2;
+  const showPresentDiff = clarity.state.presentMode === "matrix" && visCount >= 2;
   const pBtn = el("btn-preview-diffs");
   const prBtn = el("btn-present-diffs");
   if (pBtn) {
+    pBtn.classList.toggle("hidden", !showPreviewDiff);
     pBtn.classList.toggle("is-active", on);
     pBtn.setAttribute("aria-pressed", String(on));
   }
   if (prBtn) {
+    prBtn.classList.toggle("hidden", !showPresentDiff);
     prBtn.classList.toggle("is-active", on);
     prBtn.setAttribute("aria-pressed", String(on));
   }
@@ -365,6 +370,26 @@ function updateSpotlight(): void {
   clarity.applyMatrixDecorations(el("present-sheet-host"));
   clarity.renderSpotlightCard(el("preview-spotlight-bar"));
   clarity.renderSpotlightCard(el("present-daily"));
+  const presentOpen = !el("present-overlay").classList.contains("hidden");
+  clarity.renderDiffCardInto(el("preview-diff-card"), {
+    show:
+      activeTab === "sheet" &&
+      clarity.state.previewMode === "matrix" &&
+      !document.body.classList.contains("edit-mode"),
+    onClose: () => {
+      clarity.state.diffsOnly = false;
+      updateSpotlight();
+    },
+    onUpdate: updateSpotlight,
+  });
+  clarity.renderDiffCardInto(el("present-diff-card"), {
+    show: presentOpen && clarity.state.presentMode === "matrix",
+    onClose: () => {
+      clarity.state.diffsOnly = false;
+      updateSpotlight();
+    },
+    onUpdate: updateSpotlight,
+  });
   syncDiffButtons();
   updateBridgeBanner();
 }
@@ -401,12 +426,14 @@ function setPreviewClarityMode(mode: "matrix" | "brief" | "spouse"): void {
       onOpenSpouse: () => setPreviewClarityMode("spouse"),
       onBackToMatrix: () => setPreviewClarityMode("matrix"),
     });
+    updateSpotlight();
   } else if (showSpouse) {
     el("sheet-overflow").hidden = true;
     clarity.renderSpouseInto(spouseHost, {
       compactMode: true,
       onBackToMatrix: () => setPreviewClarityMode("matrix"),
     });
+    updateSpotlight();
   } else if (showMatrix) {
     scaleSheetToViewport();
     updateSpotlight();
@@ -451,6 +478,7 @@ function setPresentViewMode(mode: PresentViewMode): void {
     el("present-daily").hidden = true;
     el("present-bridge-banner")?.classList.add("hidden");
     storyboardCtrl.open(state);
+    updateSpotlight();
   } else {
     storyboardCtrl.close();
     if (isBrief) {
@@ -464,6 +492,7 @@ function setPresentViewMode(mode: PresentViewMode): void {
           renderPresentSheet();
         },
       });
+      updateSpotlight();
     } else if (isSpouse) {
       el("present-daily").hidden = true;
       el("present-bridge-banner")?.classList.add("hidden");
@@ -474,6 +503,7 @@ function setPresentViewMode(mode: PresentViewMode): void {
           renderPresentSheet();
         },
       });
+      updateSpotlight();
     } else {
       updateSpotlight();
     }
@@ -1602,6 +1632,7 @@ document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((btn) => {
     if (activeTab === "sheet" && !showBrief && !showSpouse) scaleSheetToViewport();
     if (showBrief) setPreviewClarityMode("brief");
     if (showSpouse) setPreviewClarityMode("spouse");
+    updateSpotlight();
   });
 });
 

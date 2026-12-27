@@ -16,7 +16,39 @@ export type ObjectionId =
   | "medical_enough"
   | "still_young"
   | "cash_value"
-  | "claim_speed";
+  | "claim_speed"
+  | "existing_plan"
+  | "claim_approval"
+  | "cancel_early"
+  | "shariah_regulation";
+
+export type DiffPolarity = "good" | "bad" | "neutral";
+
+export interface DiffRowEntry {
+  label: string;
+  fromVal: string;
+  toVal: string;
+  deltaText: string;
+  polarity: DiffPolarity;
+  kind: "cost" | "benefit" | "cash_value";
+}
+
+export interface SemanticDiffSummary {
+  lang: DocLang;
+  fromIdx: number;
+  toIdx: number;
+  fromLabel: string;
+  toLabel: string;
+  monthlyFromMyr: number;
+  monthlyToMyr: number;
+  monthlyFromStr: string;
+  monthlyToStr: string;
+  monthlyDeltaText: string;
+  dailyDeltaText: string;
+  monthlyPolarity: DiffPolarity;
+  rows: DiffRowEntry[];
+  hiddenSameCount: number;
+}
 
 export type MatrixRowKind = "cost" | "cash_value" | "meta" | "benefit";
 
@@ -731,6 +763,216 @@ export function buildSpotlightDelta(
   };
 }
 
+/**
+ * Customer-perspective semantic diff engine (From -> To with Green/Red polarity).
+ * Price / Cost: lower = "good" (green), higher = "bad" (red).
+ * Benefits / Cash Value: higher / included = "good" (green), lower / removed = "bad" (red).
+ */
+export function buildSemanticDiff(
+  state: ProposalState,
+  fromIdxInput: number,
+  toIdxInput: number,
+): SemanticDiffSummary | null {
+  const visible = visibleProposal(state);
+  if (visible.options.length < 2) return null;
+  const isBm = state.doc_lang === "bm";
+  const fromIdx = Math.max(0, Math.min(visible.options.length - 1, fromIdxInput));
+  let toIdx = Math.max(0, Math.min(visible.options.length - 1, toIdxInput));
+  if (toIdx === fromIdx) {
+    toIdx = fromIdx === 0 ? 1 : 0;
+  }
+
+  const fromOpt = visible.options[fromIdx];
+  const toOpt = visible.options[toIdx];
+  const monthlyFromMyr = Number(fromOpt.monthly_myr || 0);
+  const monthlyToMyr = Number(toOpt.monthly_myr || 0);
+  const mDiff = new Decimal(monthlyToMyr).minus(monthlyFromMyr).toDecimalPlaces(2).toNumber();
+  const aFrom = Number(fromOpt.annual_myr || monthlyFromMyr * 12);
+  const aTo = Number(toOpt.annual_myr || monthlyToMyr * 12);
+  const aDiffAbs = new Decimal(aTo).minus(aFrom).abs().toNumber();
+  const dAbs = dailyEstimate(aDiffAbs > 0 ? aDiffAbs : Math.abs(mDiff) * 12) || "0.00";
+
+  const monthlyPolarity: DiffPolarity = mDiff < 0 ? "good" : mDiff > 0 ? "bad" : "neutral";
+  const mSign = mDiff > 0 ? "+" : mDiff < 0 ? "-" : "";
+  const monthlyDeltaText =
+    mDiff === 0
+      ? isBm
+        ? "Sama"
+        : "Same"
+      : `${mSign}${fmtRm(Math.abs(mDiff))}/${isBm ? "bln" : "mo"}`;
+  const dailyDeltaText = mDiff === 0 ? "" : `${mSign}RM${dAbs}/${isBm ? "hari" : "day"}`;
+
+  const benefitRows: DiffRowEntry[] = [];
+  const cvRows: Array<{ yearNum: number; entry: DiffRowEntry }> = [];
+  const costRows: DiffRowEntry[] = [];
+  let hiddenSameCount = 0;
+
+  visible.matrix_rows.forEach((row) => {
+    if (row.merge_same || /\bbalancer\b/i.test(row.label)) {
+      hiddenSameCount++;
+      return;
+    }
+    const fVal = cleanVal(row.values[fromIdx]);
+    const tVal = cleanVal(row.values[toIdx]);
+    if (fVal === tVal) {
+      hiddenSameCount++;
+      return;
+    }
+    const kind = classifyMatrixRow(row.label, row.section);
+    if (kind === "meta") return;
+
+    const label = shortRowLabel(row.label);
+    const fNum = parseMoney(fVal);
+    const tNum = parseMoney(tVal);
+    const fromDisplay = fVal || (isBm ? "Tiada" : "None");
+    const toDisplay = tVal || (isBm ? "Tiada" : "None");
+
+    if (kind === "cost") {
+      if (fNum > 0 && tNum > 0 && fNum !== tNum) {
+        const d = tNum - fNum;
+        costRows.push({
+          label,
+          fromVal: fromDisplay,
+          toVal: toDisplay,
+          deltaText: `${d > 0 ? "+" : "-"}${formatCompactRm(d)}`,
+          polarity: d < 0 ? "good" : "bad",
+          kind: "cost",
+        });
+      }
+      return;
+    }
+
+    if (kind === "cash_value") {
+      const yrMatch = row.label.match(/(?:year|tahun)\s*(\d+)/i);
+      const yearNum = yrMatch ? Number(yrMatch[1]) : 999;
+      if (fNum > 0 && tNum > 0 && fNum !== tNum) {
+        const d = tNum - fNum;
+        cvRows.push({
+          yearNum,
+          entry: {
+            label,
+            fromVal: fromDisplay,
+            toVal: toDisplay,
+            deltaText: `${d > 0 ? "+" : "-"}${formatCompactRm(d)}`,
+            polarity: d > 0 ? "good" : "bad",
+            kind: "cash_value",
+          },
+        });
+      } else if (!fVal && tVal) {
+        cvRows.push({
+          yearNum,
+          entry: {
+            label,
+            fromVal: fromDisplay,
+            toVal: toDisplay,
+            deltaText: `+${tVal}`,
+            polarity: "good",
+            kind: "cash_value",
+          },
+        });
+      } else if (fVal && !tVal) {
+        cvRows.push({
+          yearNum,
+          entry: {
+            label,
+            fromVal: fromDisplay,
+            toVal: toDisplay,
+            deltaText: `-${fVal}`,
+            polarity: "bad",
+            kind: "cash_value",
+          },
+        });
+      }
+      return;
+    }
+
+    // Benefit rows
+    if (!fVal && tVal) {
+      benefitRows.push({
+        label,
+        fromVal: fromDisplay,
+        toVal: toDisplay,
+        deltaText: isBm ? "+Ada" : "+Added",
+        polarity: "good",
+        kind: "benefit",
+      });
+    } else if (fVal && !tVal) {
+      benefitRows.push({
+        label,
+        fromVal: fromDisplay,
+        toVal: toDisplay,
+        deltaText: isBm ? "-Tiada" : "-Removed",
+        polarity: "bad",
+        kind: "benefit",
+      });
+    } else if (fNum > 0 && tNum > 0 && fNum !== tNum) {
+      const d = tNum - fNum;
+      benefitRows.push({
+        label,
+        fromVal: fromDisplay,
+        toVal: toDisplay,
+        deltaText: `${d > 0 ? "+" : "-"}${formatCompactRm(d)}`,
+        polarity: d > 0 ? "good" : "bad",
+        kind: "benefit",
+      });
+    } else if (isIncludedVal(tVal) && !isIncludedVal(fVal)) {
+      benefitRows.push({
+        label,
+        fromVal: fromDisplay,
+        toVal: toDisplay,
+        deltaText: isBm ? "+Termasuk" : "+Included",
+        polarity: "good",
+        kind: "benefit",
+      });
+    } else if (isIncludedVal(fVal) && !isIncludedVal(tVal)) {
+      benefitRows.push({
+        label,
+        fromVal: fromDisplay,
+        toVal: toDisplay,
+        deltaText: isBm ? "-Tiada" : "-Removed",
+        polarity: "bad",
+        kind: "benefit",
+      });
+    } else {
+      benefitRows.push({
+        label,
+        fromVal: fromDisplay,
+        toVal: toDisplay,
+        deltaText: isBm ? "Berbeza" : "Changed",
+        polarity: "neutral",
+        kind: "benefit",
+      });
+    }
+  });
+
+  cvRows.sort((a, b) => b.yearNum - a.yearNum);
+  const seen = new Set<string>();
+  const rows: DiffRowEntry[] = [];
+  for (const r of [...benefitRows, ...cvRows.map((x) => x.entry), ...costRows]) {
+    if (seen.has(r.label)) continue;
+    seen.add(r.label);
+    rows.push(r);
+    if (rows.length >= 6) break;
+  }
+
+  return {
+    lang: state.doc_lang ?? "en",
+    fromIdx,
+    toIdx,
+    fromLabel: noEmDash(fromOpt.label),
+    toLabel: noEmDash(toOpt.label),
+    monthlyFromMyr,
+    monthlyToMyr,
+    monthlyFromStr: fmtRm(monthlyFromMyr),
+    monthlyToStr: fmtRm(monthlyToMyr),
+    monthlyDeltaText,
+    dailyDeltaText,
+    monthlyPolarity,
+    rows,
+    hiddenSameCount,
+  };
+}
+
 export function getObjectionBank(
   state: ProposalState,
   heroIdx: number,
@@ -802,9 +1044,56 @@ export function getObjectionBank(
           ? `Dengan ${payoutTerm}, pampasan dibayar terus kepada penama tanpa menunggu proses pusaka panjang.`
           : `With ${payoutTerm}, proceeds pay directly to your nominee without waiting for lengthy probate.`,
     },
+    {
+      id: "existing_plan",
+      shortLabel: isBm ? "Sudah Ada Pelan" : "Existing Plan",
+      question: isBm
+        ? "Kami sudah ada pelan lama - perlu semak ke?"
+        : "We already have an older plan - why review or add?",
+      answer: isBm
+        ? "Pelan lama mungkin masih bagus dikekalkan. Kita hanya semak jurang kos rawatan atau komitmen terkini supaya keluarga benar-benar cukup dilindungi."
+        : "Good older plans should stay untouched. We simply check for gaps against today's hospital costs and commitments so nothing falls short.",
+    },
+    {
+      id: "claim_approval",
+      shortLabel: isBm ? "Proses Tuntutan" : "Claim Process",
+      question: isBm
+        ? "Senang ke nak tuntut bila keluarga perlukan?"
+        : "Are claims actually smooth when a family needs them?",
+      answer: isBm
+        ? "Kuncinya ialah pengisytiharan kesihatan yang tepat dari awal. Bila semuanya jujur, proses hospital panel dan tuntutan berjalan lancar bersama bantuan perunding."
+        : "Honest health disclosure up front is the key. With clean records, panel hospital admissions and claims move smoothly with your advisor handling paperwork.",
+    },
+    {
+      id: "cancel_early",
+      shortLabel: isBm ? "Batal Awal?" : "Cancel Early?",
+      question: isBm
+        ? "Bagaimana jika kami tukar fikiran atau berhenti awal?"
+        : "What if we change our mind or stop early?",
+      answer: isBm
+        ? `Ada tempoh bertenang 15 hari selepas ${certTerm} diterima. Namun untuk pelan berkaitan pelaburan, penamatan awal mungkin memulangkan nilai kurang daripada jumlah dibayar.`
+        : `There is a 15-day free-look period after receiving your ${certTerm}. Just note that early surrender on investment-linked plans may return less than total ${payTerm}s paid.`,
+    },
+    {
+      id: "shariah_regulation",
+      shortLabel: isTakaful ? (isBm ? "Patuh Syariah?" : "Shariah?") : isBm ? "Kawal Selia BNM" : "BNM & PIDM",
+      question: isTakaful
+        ? isBm
+          ? "Adakah pelan ini patuh Syariah?"
+          : "Is this plan Shariah-compliant?"
+        : isBm
+          ? "Adakah polisi ini dilindungi dan dikawal selia?"
+          : "Is this policy safely regulated?",
+      answer: isTakaful
+        ? isBm
+          ? "Ya. Great Eastern Takaful dikawal selia oleh Bank Negara Malaysia (BNM) dengan Jawatankuasa Syariah bebas berasaskan perkongsian risiko Tabarru'."
+          : "Yes. Great Eastern Takaful is regulated by Bank Negara Malaysia (BNM) and overseen by an independent Shariah Committee using mutual Tabarru' risk-sharing."
+        : isBm
+          ? "Ya. Great Eastern Life Malaysia dilesenkan dan dikawal selia oleh Bank Negara Malaysia (BNM) serta tertakluk kepada perlindungan PIDM mengikut had ditetapkan."
+          : "Yes. Great Eastern Life Malaysia is licensed and regulated by Bank Negara Malaysia (BNM) and covered under PIDM (TIPS) subject to applicable limits.",
+    },
   ];
 
-  // Auto-pick strictly TOP 2 most relevant spouse objections (low cognitive load)
   const defaults: ObjectionId[] = concepts.includes("medical")
     ? ["company_medical", "budget_tight"]
     : concepts.includes("savings_edu")
@@ -910,7 +1199,7 @@ export function buildDecisionBrief(
   const selectedObjections = chosenIds
     .map((id) => bank.all.find((o) => o.id === id))
     .filter((o): o is ObjectionQA => Boolean(o))
-    .slice(0, 2);
+    .slice(0, 4);
 
   const advisorShort = noEmDash(state.advisor_name || (isBm ? "Perunding" : "Advisor"));
   const clientSafe = noEmDash(state.client_name || (isBm ? "Pelanggan" : "Client"));

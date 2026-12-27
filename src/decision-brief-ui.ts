@@ -1,8 +1,10 @@
 import {
   buildDecisionBrief,
+  buildSemanticDiff,
   buildSpotlightDelta,
   type DecisionBriefData,
   type ObjectionId,
+  type PlanStrengthCard,
 } from "./decision-brief";
 import { download } from "./download";
 import { fmtRm, preparePrintRoot, visibleProposal } from "./proposal-renderer";
@@ -17,9 +19,30 @@ function esc(v: unknown): string {
 }
 
 /**
- * Renders the compact, low-text Floating Spotlight Card content
+ * Dual-Coding inline SVG icons (100% offline, PNG & Print-safe).
+ * Pairs each protection pillar with a distinct visual symbol for faster memory recall.
+ */
+export function renderStrengthIconSvg(id: PlanStrengthCard["id"]): string {
+  const paths: Record<PlanStrengthCard["id"], string> = {
+    medical: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v6M9 11h6"/>',
+    ci: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/><path d="M3 12h4l2-3 3 6 2-3h4"/>',
+    family: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M12 16s-3-1.8-3-3.6a1.7 1.7 0 0 1 3-1 1.7 1.7 0 0 1 3 1c0 1.8-3 3.6-3 3.6Z"/>',
+    accidental: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M13 7l-3 5h3l-1 5 4-6h-3l0-4Z"/>',
+    waiver: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
+    cash_value: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  };
+  return `<svg class="dc-icon-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[id]}</svg>`;
+}
+
+const GREETING_ICON_SVG =
+  '<svg class="sp-greet-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+
+const QA_ICON_SVG =
+  '<svg class="sp-qa-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
+
+/**
+ * Compact, low-text Floating Spotlight Card content
  * (shared identically between Live Preview and Present Mode).
- * Preserves "Est. RMX.XX/day" (or BM "Anggaran RMX.XX/hari") for Playwright & UX clarity.
  */
 export function buildSpotlightChipsHtml(
   state: ProposalState,
@@ -35,16 +58,9 @@ export function buildSpotlightChipsHtml(
     ? `${esc(delta.targetLabel)} · Anggaran RM${esc(delta.dailyStr)}/hari`
     : `${esc(delta.targetLabel)} · Est. RM${esc(delta.dailyStr)}/day`;
 
-  const baselineOptions = hasMultiple
-    ? visible.options
-        .map((o, idx) => ({ o, idx }))
-        .filter(({ idx }) => idx !== delta.targetIdx)
-    : [];
-
-  const compareSelectHtml =
-    hasMultiple && baselineOptions.length > 0
-      ? `<button type="button" class="sp-vs-pill" data-spotlight-cycle="1" title="${isBm ? "Tukar opsyen perbandingan" : "Cycle comparison baseline"}">vs ${esc(delta.baselineLabel.split(" - ")[0].trim())} &#8644;</button>`
-      : "";
+  const compareSelectHtml = hasMultiple
+    ? `<button type="button" class="sp-vs-pill" data-spotlight-cycle="1" title="${isBm ? "Tukar opsyen perbandingan" : "Cycle comparison baseline"}">vs ${esc(delta.baselineLabel.split(" - ")[0].trim())} &#8644;</button>`
+    : "";
 
   const priceChipHtml =
     hasMultiple && delta.monthlyDiffMyr !== 0
@@ -67,8 +83,88 @@ export function buildSpotlightChipsHtml(
 }
 
 /**
- * Airy, 4-block 1-Page Spouse Summary written directly to the spouse ("the last 20%").
- * Zero internal/sales-playbook labels, reads cleanly in ~20s on WhatsApp.
+ * Floating Semantic Diff Card (From -> To with Green = positive for customer, Red = negative/cost up).
+ */
+export function renderFloatingDiffCard(
+  host: HTMLElement,
+  state: ProposalState,
+  fromIdx: number,
+  toIdx: number,
+  callbacks: {
+    onChangePair: (from: number, to: number) => void;
+    onSwap: () => void;
+    onClose: () => void;
+  },
+): void {
+  const visible = visibleProposal(state);
+  const diff = buildSemanticDiff(state, fromIdx, toIdx);
+  if (!diff) {
+    host.classList.add("hidden");
+    host.innerHTML = "";
+    return;
+  }
+  const isBm = diff.lang === "bm";
+  host.classList.remove("hidden");
+
+  const optsHtml = (selected: number) =>
+    visible.options
+      .map(
+        (o, i) =>
+          `<option value="${i}" ${i === selected ? "selected" : ""}>${esc(o.label.split(" - ")[0].trim())} (${esc(fmtRm(o.monthly_myr))})</option>`,
+      )
+      .join("");
+
+  const rowsHtml = diff.rows.length
+    ? diff.rows
+        .map(
+          (r) => `<div class="fdc-row">
+            <span class="fdc-lbl">${esc(r.label)}</span>
+            <span class="fdc-vals">${esc(r.fromVal)} &rarr; ${esc(r.toVal)}</span>
+            <span class="fdc-pill is-${r.polarity}">${esc(r.deltaText)}</span>
+          </div>`,
+        )
+        .join("")
+    : `<div class="fdc-empty">${isBm ? "Tiada perubahan manfaat lain." : "No other row differences."}</div>`;
+
+  host.innerHTML = `<div class="fdc-head">
+      <span class="fdc-title">${isBm ? "PERBEZAAN PELAN" : "PLAN DIFFERENCE"}</span>
+      <div class="fdc-head-btns">
+        <button type="button" class="fdc-swap" data-fdc-swap="1" title="${isBm ? "Tukar arah" : "Swap plans"}">&#8644;</button>
+        <button type="button" class="fdc-close" data-fdc-close="1" aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div class="fdc-selectors">
+      <select class="fdc-select" data-fdc-from="1" aria-label="From plan">${optsHtml(diff.fromIdx)}</select>
+      <span class="fdc-arrow">&rarr;</span>
+      <select class="fdc-select" data-fdc-to="1" aria-label="To plan">${optsHtml(diff.toIdx)}</select>
+    </div>
+    <div class="fdc-price-row">
+      <span class="fdc-lbl">${isBm ? "Bulanan" : "Monthly"}</span>
+      <span class="fdc-vals">${esc(diff.monthlyFromStr)} &rarr; ${esc(diff.monthlyToStr)}</span>
+      <span class="fdc-pill is-${diff.monthlyPolarity}">${esc(diff.monthlyDeltaText)}${diff.dailyDeltaText ? ` · ${esc(diff.dailyDeltaText)}` : ""}</span>
+    </div>
+    <div class="fdc-rows">${rowsHtml}</div>
+    <div class="fdc-foot">${
+      isBm
+        ? `${diff.hiddenSameCount} baris sama dimalapkan · Hijau = kelebihan pelanggan`
+        : `${diff.hiddenSameCount} same rows dimmed · Green = better for you`
+    }</div>`;
+
+  const selFrom = host.querySelector<HTMLSelectElement>("[data-fdc-from]");
+  const selTo = host.querySelector<HTMLSelectElement>("[data-fdc-to]");
+  selFrom?.addEventListener("change", () =>
+    callbacks.onChangePair(Number(selFrom.value), Number(selTo?.value ?? diff.toIdx)),
+  );
+  selTo?.addEventListener("change", () =>
+    callbacks.onChangePair(Number(selFrom?.value ?? diff.fromIdx), Number(selTo.value)),
+  );
+  host.querySelector<HTMLButtonElement>("[data-fdc-swap]")?.addEventListener("click", callbacks.onSwap);
+  host.querySelector<HTMLButtonElement>("[data-fdc-close]")?.addEventListener("click", callbacks.onClose);
+}
+
+/**
+ * Airy 1-Page Spouse Summary written directly to the partner with Dual-Coding icons.
+ * Supports 1 to 4 tailored questions smoothly (1/2/3/2x2 grid).
  */
 export function buildSpouseSheetHtml(
   state: ProposalState,
@@ -77,6 +173,12 @@ export function buildSpouseSheetHtml(
 ): string {
   const brief: DecisionBriefData = buildDecisionBrief(state, heroIdx, selectedObjectionIds);
   const isBm = brief.lang === "bm";
+  const qCount = Math.max(1, brief.selectedObjections.length);
+  const numWordsEn = ["ONE", "TWO", "THREE", "FOUR"];
+  const numWordsBm = ["SATU", "DUA", "TIGA", "EMPAT"];
+  const qLabel = isBm
+    ? `2. ${numWordsBm[qCount - 1] || qCount} SOALAN YANG MUNGKIN ANDA TERFIKIR`
+    : `2. ${numWordsEn[qCount - 1] || qCount} ${qCount === 1 ? "QUESTION" : "QUESTIONS"} YOU MIGHT BE WONDERING`;
 
   return `<article class="spouse-sheet" lang="${isBm ? "ms" : "en"}">
     <!-- BLOCK 1: SPOUSE-ADDRESSED HEADER & WARM CONTEXT -->
@@ -97,18 +199,26 @@ export function buildSpouseSheetHtml(
     </header>
 
     <div class="sp-greeting-banner">
-      <p class="sp-greeting-text">${esc(brief.spouseGreeting)}</p>
-      <p class="sp-shortlist-line">${esc(brief.spouseWhyShortlisted)}</p>
+      <div class="sp-greet-row">
+        <span class="sp-greet-icon-badge">${GREETING_ICON_SVG}</span>
+        <div>
+          <p class="sp-greeting-text">${esc(brief.spouseGreeting)}</p>
+          <p class="sp-shortlist-line">${esc(brief.spouseWhyShortlisted)}</p>
+        </div>
+      </div>
     </div>
 
-    <!-- BLOCK 2: TOP 3 ACTUAL PLAN STRENGTHS -->
+    <!-- BLOCK 2: TOP 3 ACTUAL PLAN STRENGTHS (DUAL-CODING ICONS) -->
     <section class="sp-section">
       <div class="sp-sec-label">${isBm ? "1. APA YANG PELAN INI LINDUNGI UNTUK KELUARGA ANDA" : "1. WHAT THIS PROTECTS FOR YOUR HOUSEHOLD"}</div>
       <div class="sp-outcomes-grid sp-cols-${Math.max(1, brief.strengths.length)}">
         ${brief.strengths
           .map(
             (s) => `<div class="sp-outcome-card is-covered">
-              <span class="sp-o-kicker">${esc(s.kicker)}</span>
+              <div class="dc-card-top">
+                <span class="dc-icon-badge">${renderStrengthIconSvg(s.id)}</span>
+                <span class="sp-o-kicker">${esc(s.kicker)}</span>
+              </div>
               <h3 class="sp-o-title">${esc(s.title)}</h3>
               <strong class="sp-o-val">${esc(s.headline)}</strong>
               <p class="sp-o-detail">${esc(s.oneLiner)}</p>
@@ -118,14 +228,17 @@ export function buildSpouseSheetHtml(
       </div>
     </section>
 
-    <!-- BLOCK 3: 2 HONEST QUESTIONS YOU MIGHT BE WONDERING -->
+    <!-- BLOCK 3: 1 TO 4 TAILORED QUESTIONS -->
     <section class="sp-section">
-      <div class="sp-sec-label">${isBm ? "2. DUA SOALAN YANG MUNGKIN ANDA TERFIKIR" : "2. TWO QUESTIONS YOU MIGHT BE WONDERING"}</div>
-      <div class="sp-qa-grid sp-qa-two">
+      <div class="sp-sec-label">${qLabel}</div>
+      <div class="sp-qa-grid sp-qa-count-${Math.min(4, qCount)}">
         ${brief.selectedObjections
           .map(
             (qa) => `<div class="sp-qa-item">
-              <strong class="sp-qa-q">Q: ${esc(qa.question)}</strong>
+              <div class="sp-qa-head">
+                <span class="sp-qa-icon-wrap">${QA_ICON_SVG}</span>
+                <strong class="sp-qa-q">${esc(qa.question)}</strong>
+              </div>
               <p class="sp-qa-a">${esc(qa.answer)}</p>
             </div>`,
           )
@@ -200,8 +313,7 @@ export interface LifeBriefCallbacks {
 }
 
 /**
- * Prospect-first Life Brief (At a Glance).
- * Zero internal/sales jargon; subtle numbered flow makes it effortless to read together.
+ * Prospect-first Life Brief (At a Glance) with Dual-Coding icons.
  */
 export function renderLifeBriefView(
   host: HTMLElement,
@@ -245,7 +357,7 @@ export function renderLifeBriefView(
           : `<div class="lb-concept-chips">${brief.conceptBadges.map((b) => `<span class="lb-concept-chip">${esc(b)}</span>`).join("")}</div>`
       }
       <div class="lb-inline-actions">
-        <button type="button" class="lb-act-btn is-amber" data-lb-action="spouse">${isBm ? "Kongsi di Rumah" : "Summary for Home"}</button>
+        <button type="button" class="lb-act-btn is-teal" data-lb-action="spouse">${isBm ? "Kongsi di Rumah" : "Summary for Home"}</button>
         <button type="button" class="lb-act-btn" data-lb-action="matrix">${isBm ? "Matriks" : "Matrix"}</button>
       </div>
     </div>
@@ -256,7 +368,10 @@ export function renderLifeBriefView(
         ${brief.strengths
           .map(
             (s) => `<article class="lb-card is-covered">
-              <span class="lb-card-kicker">${esc(s.kicker)}</span>
+              <div class="dc-card-top">
+                <span class="dc-icon-badge is-dark">${renderStrengthIconSvg(s.id)}</span>
+                <span class="lb-card-kicker">${esc(s.kicker)}</span>
+              </div>
               <h3 class="lb-card-title">${esc(s.title)}</h3>
               <div class="lb-card-val">${esc(s.headline)}</div>
               <p class="lb-card-detail">${esc(s.oneLiner)}</p>
@@ -298,8 +413,8 @@ export function renderLifeBriefView(
 }
 
 /**
- * Full-page Share-at-Home / Spouse Summary view (replaces pop-up modal).
- * Works identically inside Live Preview and Present Mode.
+ * Full-page Share-at-Home / Spouse Summary view with 10-question Multi-Select Checklist Dropdown.
+ * Preserves dropdown open state across checkbox toggles so multiple questions can be picked effortlessly.
  */
 export function renderSpousePageView(
   host: HTMLElement,
@@ -308,17 +423,19 @@ export function renderSpousePageView(
   selectedObjections: ObjectionId[],
   callbacks: {
     onChangeHero: (idx: number) => void;
-    onToggleObjection: (id: ObjectionId) => void;
+    onToggleObjection: (id: ObjectionId, keepDropdownOpen: boolean) => void;
     onExportPng: () => void;
     onExportPdf: () => void;
     onBackToMatrix: () => void;
     compactMode?: boolean;
+    dropdownOpen?: boolean;
   },
 ): void {
   const visible = visibleProposal(state);
   const brief = buildDecisionBrief(state, heroIdx, selectedObjections);
   const isBm = brief.lang === "bm";
-  const activeSet = new Set(brief.selectedObjections.map((o) => o.id));
+  const activeIds = brief.selectedObjections.map((o) => o.id);
+  const activeSet = new Set(activeIds);
 
   host.innerHTML = `<div class="lb-shell sp-page-shell ${callbacks.compactMode ? "is-compact" : ""}">
     <div class="sp-page-bar">
@@ -328,7 +445,7 @@ export function renderSpousePageView(
       </div>
       <div class="pm-head-actions">
         <button type="button" class="lb-act-btn is-amber" data-sp-export="png">${isBm ? "PNG WhatsApp" : "WhatsApp PNG"}</button>
-        <button type="button" class="lb-act-btn is-teal" data-sp-export="pdf">${isBm ? "PDF 1-Halaman" : "1-Page PDF"}</button>
+        <button type="button" class="lb-act-btn is-amber" data-sp-export="pdf">${isBm ? "PDF 1-Halaman" : "1-Page PDF"}</button>
         <button type="button" class="lb-act-btn" data-sp-back="1">${isBm ? "Matriks" : "Matrix"}</button>
       </div>
     </div>
@@ -349,21 +466,42 @@ export function renderSpousePageView(
             </div>`
           : ""
       }
-      <div class="pm-ctrl-group">
-        <span class="pm-ctrl-lbl">${isBm ? "Pilih 2 Soalan Utama:" : "Pick 2 Questions to Include:"}</span>
-        <div class="pm-chip-row">
-          ${brief.allObjections
-            .map(
-              (qa) =>
-                `<button type="button" class="pm-chip ${activeSet.has(qa.id) ? "is-active" : ""}" data-sp-obj="${qa.id}">${esc(qa.shortLabel)}</button>`,
-            )
-            .join("")}
+
+      <div class="pm-ctrl-group sp-multi-group">
+        <span class="pm-ctrl-lbl">${isBm ? "Soalan Disertakan (1 hingga 4):" : "Questions Included (1 to 4):"}</span>
+        <div class="sp-multi-wrap">
+          <details class="sp-multi-dd" ${callbacks.dropdownOpen ? "open" : ""}>
+            <summary class="sp-dd-trigger">
+              ${isBm ? `Pilih Soalan (${activeIds.length} dipilih)` : `Questions (${activeIds.length} selected)`} &#9662;
+            </summary>
+            <div class="sp-dd-panel">
+              <div class="sp-dd-hint">${isBm ? "2 hingga 3 paling cepat dibaca di WhatsApp (maksimum 4)." : "2 to 3 reads fastest on WhatsApp (up to 4 max)."}</div>
+              ${brief.allObjections
+                .map((qa) => {
+                  const checked = activeSet.has(qa.id);
+                  const disabled = !checked && activeIds.length >= 4;
+                  return `<label class="sp-check-item ${disabled ? "is-disabled" : ""}">
+                    <input type="checkbox" data-sp-obj="${qa.id}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} />
+                    <span><strong>${esc(qa.shortLabel)}</strong><small>${esc(qa.question)}</small></span>
+                  </label>`;
+                })
+                .join("")}
+            </div>
+          </details>
+          <div class="sp-active-tags">
+            ${brief.selectedObjections
+              .map(
+                (qa) =>
+                  `<button type="button" class="sp-active-tag" data-sp-remove-obj="${qa.id}" title="${isBm ? "Buang soalan" : "Remove question"}">${esc(qa.shortLabel)} &times;</button>`,
+              )
+              .join("")}
+          </div>
         </div>
       </div>
     </div>
 
     <div class="sp-page-card-frame">
-      ${buildSpouseSheetHtml(state, brief.heroIdx, brief.selectedObjections.map((o) => o.id))}
+      ${buildSpouseSheetHtml(state, brief.heroIdx, activeIds)}
     </div>
   </div>`;
 
@@ -373,7 +511,14 @@ export function renderSpousePageView(
   host.querySelectorAll<HTMLButtonElement>("[data-sp-opt]").forEach((btn) => {
     btn.addEventListener("click", () => callbacks.onChangeHero(Number(btn.dataset.spOpt) || 0));
   });
-  host.querySelectorAll<HTMLButtonElement>("[data-sp-obj]").forEach((btn) => {
-    btn.addEventListener("click", () => callbacks.onToggleObjection(btn.dataset.spObj as ObjectionId));
+  host.querySelectorAll<HTMLInputElement>("[data-sp-obj]").forEach((chk) => {
+    chk.addEventListener("change", () =>
+      callbacks.onToggleObjection(chk.dataset.spObj as ObjectionId, true),
+    );
+  });
+  host.querySelectorAll<HTMLButtonElement>("[data-sp-remove-obj]").forEach((btn) => {
+    btn.addEventListener("click", () =>
+      callbacks.onToggleObjection(btn.dataset.spRemoveObj as ObjectionId, false),
+    );
   });
 }

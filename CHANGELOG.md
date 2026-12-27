@@ -1,5 +1,21 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.3.0-beta.3 (2026-12-27) - "Floating Green/Red Diffs, 10-Objection Checklist & Dual-Coding Icons"
+
+### New & Improved
+- **Floating Semantic Diff Card (`Diffs Only`):** Turning on `Diffs Only` on the Matrix (in both Live Preview and Present Mode) now opens a compact **Plan Difference** floating card showing `From -> To` with customer-perspective **Green / Red polarity**:
+  - Lower price / savings = **Green**; higher price / cost = **Red**.
+  - Higher coverage / added benefit = **Green**; lower coverage / removed benefit = **Red**.
+  - Includes 1-tap `From` / `To` plan selectors and a swap button (`⇄`) while dimming identical rows on the Matrix.
+- **10-Question Malaysian Objection Bank + Multi-Select Checklist Dropdown:** Expanded Spouse Summary objections from 6 to 10 (adding *Existing Plan*, *Claim Process*, *Cancel Early / 15-day Free-Look*, and *Shariah Compliance* for Takaful / *BNM & PIDM Regulation* for Conventional) inside a clean multi-select checklist dropdown (`Questions (N selected)`) with inline removable active tags. Supports **1 to 4** questions smoothly with adaptive 1 / 2 / 3 / 2x2 grid layouts.
+- **Dual-Coding Inline SVG Icons:** Added crisp, offline SVG icons to every protection card on both **Life Brief** and **Spouse Summary**, plus warm partner-greeting and Q&A icons to boost visual memory recall on WhatsApp PNG and 1-Page PDF exports.
+
+### Changed
+- **Button Color Hygiene:** Removed gold styling from `Spouse Page` / `Spouse` view switches so gold stays strictly reserved for **Export** actions (`Word`, `WhatsApp PNG`, `1-Page PDF`).
+- **Context-Aware `Diffs Only`:** Automatically hides `Diffs Only` whenever you leave the `Matrix` view (hidden on `Life Brief`, `Story`, `Spouse`, and single-option quotes).
+
+---
+
 ## Patch v4.3.0-beta.2 (2026-12-27) - "Full-Page Spouse Summary & Mock-Up Bill Storyboard"
 
 ### New & Improved

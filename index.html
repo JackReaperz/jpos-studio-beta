@@ -383,7 +383,7 @@
             <button type="button" id="btn-quick-edit" class="btn btn-sm" aria-pressed="false" title="Tap items on the preview to edit directly">Quick Edit</button>
             <button type="button" id="btn-preview-diffs" class="btn btn-sm" aria-pressed="false" title="Dim identical rows so differences pop">Diffs Only</button>
             <button type="button" id="btn-preview-brief" class="btn btn-sm" aria-pressed="false" title="Switch to plain-English At a Glance summary">Life Brief</button>
-            <button type="button" id="btn-preview-spouse" class="btn btn-sm btn-amber" aria-pressed="false" title="Switch to 1-Page Summary for Your Partner">Spouse Page</button>
+            <button type="button" id="btn-preview-spouse" class="btn btn-sm" aria-pressed="false" title="Switch to 1-Page Summary for Your Partner">Spouse Page</button>
             <div class="segmented" id="zoom-step-seg" aria-label="Manual zoom">
               <button type="button" class="seg-btn" id="btn-zoom-out" title="Zoom Out">-</button>
               <button type="button" class="seg-btn" id="btn-zoom-reset" title="Reset Zoom">100%</button>
@@ -401,6 +401,7 @@
           <div id="tab-sheet-wrap" class="sheet-viewport">
             <div id="tab-sheet" class="sheet-scale-box"></div>
             <output id="preview-spotlight-bar" class="preview-spotlight-bar" aria-live="polite" hidden></output>
+            <aside id="preview-diff-card" class="floating-diff-card hidden" aria-live="polite"></aside>
           </div>
           <div id="preview-brief-host" class="preview-brief-host hidden"></div>
           <div id="preview-spouse-host" class="preview-brief-host hidden"></div>
@@ -540,6 +541,7 @@
     <div id="present-stage" class="present-stage">
       <div id="present-sheet-host" class="present-sheet-host"></div>
     </div>
+    <aside id="present-diff-card" class="floating-diff-card is-present hidden" aria-live="polite"></aside>
     <div class="present-hud">
       <output id="present-daily" aria-live="polite" hidden></output>
       <button type="button" id="btn-present-exit" class="ph-btn ph-exit">Exit</button>

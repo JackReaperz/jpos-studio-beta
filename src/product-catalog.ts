@@ -109,6 +109,8 @@ for (const rider of PRODUCT_CATALOG.riders) {
   }
 }
 
+const sortedRiderCodes = [...exactCodeMap.entries()].sort((a, b) => b[0].length - a[0].length);
+
 const riderFuse = new Fuse(PRODUCT_CATALOG.riders, {
   includeScore: true,
   threshold: 0.28,
@@ -130,6 +132,8 @@ for (const plan of PRODUCT_CATALOG.plans) {
   compactPlanCodeMap.set(compactCode(plan.code), plan);
 }
 
+const sortedPlanCodes = [...exactPlanCodeMap.entries()].sort((a, b) => b[0].length - a[0].length);
+
 const planFuse = new Fuse(PRODUCT_CATALOG.plans, {
   includeScore: true,
   threshold: 0.3,
@@ -142,67 +146,24 @@ const planFuse = new Fuse(PRODUCT_CATALOG.plans, {
   ],
 });
 
-export interface CatalogMatchResult {
+export interface CatalogItemMatchResult<T> {
   matched: boolean;
-  entry?: CatalogRider;
+  entry?: T;
   confidence: number;
   matchType: "exact_code" | "fuzzy" | "unmapped";
 }
 
-export interface PlanMatchResult {
-  matched: boolean;
-  entry?: CatalogPlan;
-  confidence: number;
-  matchType: "exact_code" | "fuzzy" | "unmapped";
-}
+export type CatalogMatchResult = CatalogItemMatchResult<CatalogRider>;
+export type PlanMatchResult = CatalogItemMatchResult<CatalogPlan>;
 
-export function matchPlanFromCatalog(rawCodeOrName: string): PlanMatchResult {
-  const cleaned = String(rawCodeOrName || "").trim();
-  if (!cleaned) return { matched: false, confidence: 0, matchType: "unmapped" };
-
-  const norm = normalizeCode(cleaned);
-  const comp = compactCode(cleaned);
-
-  // 1. Exact plan code match on full string or leading token before " - "
-  const leadSegment = cleaned.split(/\s+-\s+/)[0] || cleaned;
-  const leadNorm = normalizeCode(leadSegment);
-  const leadComp = compactCode(leadSegment);
-
-  const exact =
-    exactPlanCodeMap.get(norm) ||
-    compactPlanCodeMap.get(comp) ||
-    exactPlanCodeMap.get(leadNorm) ||
-    compactPlanCodeMap.get(leadComp);
-  if (exact) {
-    return { matched: true, entry: exact, confidence: 1, matchType: "exact_code" };
-  }
-
-  // Check if any known plan code appears as a standalone token
-  for (const [codeNorm, entry] of exactPlanCodeMap.entries()) {
-    if (codeNorm.length < 3) continue;
-    const escaped = codeNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`).test(norm)) {
-      return { matched: true, entry, confidence: 0.96, matchType: "exact_code" };
-    }
-  }
-
-  // 2. Fuse.js fuzzy match on name and aliases
-  const results = planFuse.search(cleaned);
-  if (results.length > 0 && typeof results[0].score === "number" && results[0].score <= 0.3) {
-    const best = results[0];
-    const confidence = Math.max(0, Math.min(1, Math.round((1 - (best.score ?? 0)) * 100) / 100));
-    return {
-      matched: true,
-      entry: best.item,
-      confidence,
-      matchType: "fuzzy",
-    };
-  }
-
-  return { matched: false, confidence: 0, matchType: "unmapped" };
-}
-
-export function matchRiderFromCatalog(rawCodeOrName: string): CatalogMatchResult {
+function matchCatalogItem<T>(
+  rawCodeOrName: string,
+  exactMap: Map<string, T>,
+  compactMap: Map<string, T>,
+  sortedCodes: Array<[string, T]>,
+  fuse: Fuse<T>,
+  fuzzyThreshold: number,
+): CatalogItemMatchResult<T> {
   const cleaned = String(rawCodeOrName || "").trim();
   if (!cleaned) return { matched: false, confidence: 0, matchType: "unmapped" };
 
@@ -215,16 +176,16 @@ export function matchRiderFromCatalog(rawCodeOrName: string): CatalogMatchResult
   const leadComp = compactCode(leadSegment);
 
   const exact =
-    exactCodeMap.get(norm) ||
-    compactCodeMap.get(comp) ||
-    exactCodeMap.get(leadNorm) ||
-    compactCodeMap.get(leadComp);
+    exactMap.get(norm) ||
+    compactMap.get(comp) ||
+    exactMap.get(leadNorm) ||
+    compactMap.get(leadComp);
   if (exact) {
     return { matched: true, entry: exact, confidence: 1, matchType: "exact_code" };
   }
 
-  // Also check if any known multi-char code appears as a standalone token
-  for (const [codeNorm, entry] of exactCodeMap.entries()) {
+  // 2. Standalone token match, longest normalized code first
+  for (const [codeNorm, entry] of sortedCodes) {
     if (codeNorm.length < 3) continue;
     const escaped = codeNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`).test(norm)) {
@@ -232,9 +193,9 @@ export function matchRiderFromCatalog(rawCodeOrName: string): CatalogMatchResult
     }
   }
 
-  // 2. Fuse.js fuzzy match
-  const results = riderFuse.search(cleaned);
-  if (results.length > 0 && typeof results[0].score === "number" && results[0].score <= 0.28) {
+  // 3. Fuse.js fuzzy match
+  const results = fuse.search(cleaned);
+  if (results.length > 0 && typeof results[0].score === "number" && results[0].score <= fuzzyThreshold) {
     const best = results[0];
     const confidence = Math.max(0, Math.min(1, Math.round((1 - (best.score ?? 0)) * 100) / 100));
     return {
@@ -246,4 +207,12 @@ export function matchRiderFromCatalog(rawCodeOrName: string): CatalogMatchResult
   }
 
   return { matched: false, confidence: 0, matchType: "unmapped" };
+}
+
+export function matchPlanFromCatalog(rawCodeOrName: string): PlanMatchResult {
+  return matchCatalogItem(rawCodeOrName, exactPlanCodeMap, compactPlanCodeMap, sortedPlanCodes, planFuse, 0.3);
+}
+
+export function matchRiderFromCatalog(rawCodeOrName: string): CatalogMatchResult {
+  return matchCatalogItem(rawCodeOrName, exactCodeMap, compactCodeMap, sortedRiderCodes, riderFuse, 0.28);
 }

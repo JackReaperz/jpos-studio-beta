@@ -7,17 +7,10 @@ import {
   type PlanStrengthCard,
 } from "./decision-brief";
 import { download } from "./download";
+import { esc } from "./html-utils";
 import { resolveOptionDisplayLabels } from "./mpos-parser";
 import { fmtRm, preparePrintRoot, visibleProposal } from "./proposal-renderer";
 import type { ProposalState } from "./types";
-
-function esc(v: unknown): string {
-  return String(v === null || v === undefined ? "" : v)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
 
 /**
  * Dual-Coding inline SVG icons (100% offline, PNG & Print-safe).

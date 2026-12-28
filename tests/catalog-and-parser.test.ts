@@ -177,6 +177,26 @@ describe("v4.3.0 Product Catalog & Fuse.js Fuzzy Plan/Rider Matching", () => {
     expect(unknown.matchType).toBe("unmapped");
   });
 
+  it("prevents base plan codes from hijacking rider strings and prioritizes longest code match", () => {
+    const evoMedi = matchRiderFromCatalog("0738 - J184 Medi Evolusi 200");
+    expect(evoMedi.matched).toBe(true);
+    expect(evoMedi.entry?.id).toBe("medical_evolusi");
+    expect(evoMedi.entry?.id).not.toBe("basic_death_tpd");
+
+    const earlyElci = matchRiderFromCatalog("J89 T ELCI");
+    expect(earlyElci.matched).toBe(true);
+    expect(earlyElci.entry?.id).toBe("early_lci");
+    expect(earlyElci.entry?.id).not.toBe("ci_accelerating");
+
+    const inspirasi = matchPlanFromCatalog("0754");
+    expect(inspirasi.matched).toBe(true);
+    expect(inspirasi.entry?.name).toBe("i-Great Inspirasi");
+
+    const yaqeen = matchPlanFromCatalog("4001");
+    expect(yaqeen.matched).toBe(true);
+    expect(yaqeen.entry?.name).toBe("i-Great Yaqeen");
+  });
+
   it("preserves unmapped riders via zero-drop pass-through in buildComparisonMatrix", () => {
     const rows = buildComparisonMatrix(
       [

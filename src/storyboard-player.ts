@@ -1,3 +1,4 @@
+import { esc } from "./html-utils";
 import { fmtRm, visibleProposal } from "./proposal-renderer";
 import { renderStorySketch } from "./story-art";
 import {
@@ -11,14 +12,6 @@ import {
   type StoryPriorityId,
 } from "./storyboard-model";
 import type { ProposalState } from "./types";
-
-function esc(v: unknown): string {
-  return String(v === null || v === undefined ? "" : v)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
 
 function renderBillFrameHtml(
   data: EmotionalStoryData,

@@ -7,7 +7,9 @@ import {
   translateMetaValue,
   translateOptionLabel,
   translateRowLabel,
+  translateSectionLabel,
 } from "./language";
+import { esc } from "./html-utils";
 import { isCoverRow } from "./quote-edits";
 import { JPOS_BRAND_ASSETS } from "./brand-assets";
 import {
@@ -242,15 +244,6 @@ export function resolveOptionTheme(opt: OptionItem, fallbackTheme: PlanTheme, is
 
 export function sanitizeNoEmDash(val: unknown): string {
   return String(val === null || val === undefined ? "" : val).replace(/\u2014/g, " - ");
-}
-
-function esc(val: unknown): string {
-  return sanitizeNoEmDash(val)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function escMultiline(val: unknown): string {
@@ -501,12 +494,6 @@ function shouldMergeRowCells(row: MatrixRow, options: OptionItem[]): boolean {
   if (!vals[0] || isGapValue(vals[0])) return false;
   const norm0 = vals[0].toLowerCase().replace(/\s+/g, " ");
   return vals.every((v) => v.toLowerCase().replace(/\s+/g, " ") === norm0);
-}
-
-function translateSectionLabel(section: string, lang: DocLang): string {
-  const s = String(section || "Protection & Benefits").trim();
-  if (lang !== "bm") return s;
-  return translate(lang)("sections." + s.toUpperCase().replaceAll(".", "_"), { defaultValue: s });
 }
 
 function getResolvedMatrixRows(state: ProposalState, options: OptionItem[]): MatrixRow[] {

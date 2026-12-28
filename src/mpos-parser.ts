@@ -1,7 +1,7 @@
 import { combined, multiply } from "./money";
 import { openPdfWithOxide, redactNric, type PdfTextItem, type PdfDocumentReader } from "./pdf-engine";
 import { defaultKeywordScanner } from "./keyword-scanner";
-import { matchRiderFromCatalog } from "./product-catalog";
+import { matchPlanFromCatalog, matchRiderFromCatalog } from "./product-catalog";
 import type {
   CashValueMilestone,
   CashValueRow,
@@ -1140,8 +1140,11 @@ export async function parsePdfArrayBuffer(
 
     const p2Rows = groupRowsByY(page2Items, 4.5);
     const rawPlan = getFieldAfterLabel(p2Rows, /^Product Name/i);
-    const planName =
+    const extractedPlan =
       rawPlan.replace(/^\d{4}\s+/, "").trim() || (p1Text.match(/Plan Name\s*:?\s*(.+)/i)?.[1] || "").trim();
+    const catalogPlan = !isConventional ? matchPlanFromCatalog(rawPlan || extractedPlan) : null;
+    const planName =
+      catalogPlan?.matched && catalogPlan.entry ? catalogPlan.entry.name : extractedPlan;
     const typeOfPlan = getFieldAfterLabel(p2Rows, /^Type Of Plan/i);
     const paymentMode = getRightColumnField(p2Rows, /^(Contribution|Premium) Mode/i);
     const { clientName, gender, ageNum, smoker, occClass } = extractClientProfile(page2Items);

@@ -1,5 +1,18 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.3.0-beta.7 (2026-12-28) - "Catalog Parser Wiring, Shared Utils & Auto Hygiene Guard"
+
+### Fixed
+- **Plan-Code Rider Hijack Prevention:** Removed the 7 base plan codes (`0738`, `0754`, `0758`, `0764`, `4001`, `4004`, `4005`) from the `basic_death_tpd` rider entry so combined strings like `"0738 - J184 Medi Evolusi 200"` always resolve to the actual medical rider (`medical_evolusi`) instead of Basic Death/TPD.
+- **Longest-Code-First Matching:** Multi-token rider codes such as `"J89 T ELCI"` now match before shorter substrings like `"J89"`, preventing early-stage CI riders from being misclassified as standard accelerating CI.
+
+### New & Improved
+- **Catalog Plan Lookup Wired into MPOS Parser:** Connected `matchPlanFromCatalog()` into `src/mpos-parser.ts` so plan codes and shorthand names (like `0754` / `Inspirasi` -> `i-Great Inspirasi` and `4001` / `Yaqeen` -> `i-Great Yaqeen`) resolve cleanly to canonical plan names while keeping Evo, Mega Plus, Nova, Majestik, and Chinta behavior unchanged.
+- **Shared Utility Modules:** Consolidated copy-pasted `esc()` and `escAttr()` helpers into `src/html-utils.ts`, moved `parseMoney()` into `src/money.ts`, deduplicated `matchCatalogItem<T>()` in `src/product-catalog.ts`, and removed the duplicate `translateSectionLabel()` from `src/proposal-renderer.ts`.
+- **Automatic Local Hygiene Guard (`npm run check:hygiene`):** Added a fast zero-dependency script (`scripts/hygiene-check.mjs`) and `.agents/rules/code-hygiene.md` to catch duplicate top-level helpers, accidental em dashes, and oversized new files before every release.
+
+---
+
 ## Patch v4.3.0-beta.6 (2026-12-27) - "Product-Name Columns, Inline Table Diffs, Moveable Diff Card & Name Formatting"
 
 ### New & Improved

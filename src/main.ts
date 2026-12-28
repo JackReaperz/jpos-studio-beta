@@ -12,6 +12,7 @@ import { editAmounts, editCell, isCoverRow } from "./quote-edits";
 import { safeParse } from "valibot";
 import { proposalSchema } from "./model";
 import { CONCEPT_FRAMES } from "./language";
+import { escAttr } from "./html-utils";
 import {
   applyCashValueYearsToMatrix,
   buildComparisonMatrix,
@@ -94,13 +95,6 @@ let swRegistration: ServiceWorkerRegistration | null = null;
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-function escAttr(v: unknown): string {
-  return String(v === null || v === undefined ? "" : v)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
 const escHtml = escAttr;
 
 function formatDraftTime(ts: number): string {

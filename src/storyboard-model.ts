@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { extractCiLumpSum } from "./decision-brief";
-import { dailyEstimate } from "./money";
+import { dailyEstimate, parseMoney } from "./money";
 import { resolveOptionDisplayLabels } from "./mpos-parser";
 import { fmtRm, visibleProposal } from "./proposal-renderer";
 import type { StoryArtKey } from "./story-art";
@@ -120,22 +120,6 @@ export interface EmotionalStoryData {
   bridgeCta: string;
   bridgeRowIndices: number[];
   disclaimer: string;
-}
-
-function parseMoney(v: unknown): number {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v !== "string") return 0;
-  const s = v.trim();
-  if (!s || s === "-") return 0;
-  const million = s.match(/([\d,.]+)\s*(?:mil|million|m\b|juta)/i);
-  if (million) {
-    const n = Number(million[1].replace(/,/g, ""));
-    return Number.isFinite(n) ? Math.round(n * 1_000_000) : 0;
-  }
-  const rmMatch = s.match(/(?:RM\s*)?([\d,]+(?:\.\d+)?)/i);
-  if (!rmMatch) return 0;
-  const n = Number(rmMatch[1].replace(/,/g, ""));
-  return Number.isFinite(n) ? n : 0;
 }
 
 export function detectBillIcon(label: string): BillIconKind {

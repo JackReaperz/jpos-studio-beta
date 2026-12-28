@@ -2,15 +2,8 @@ import { buildSummarySheetHtml, preparePrintRoot, visibleProposal } from "./prop
 import { renderStorySketch } from "./story-art";
 import { buildStoryDeck, type StoryAct, type StoryDeck } from "./story-engine";
 import { download } from "./download";
+import { esc } from "./html-utils";
 import type { ProposalState, StoryArchetypeId, StoryPathView } from "./types";
-
-function esc(v: unknown): string {
-  return String(v === null || v === undefined ? "" : v)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
 
 export function buildStoryActHtml(deck: StoryDeck, act: StoryAct, pathView: StoryPathView): string {
   const isBm = deck.lang === "bm";

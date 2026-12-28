@@ -38,6 +38,7 @@
           </button>
           <button type="button" id="btn-open-profiles" class="btn btn-profile" title="Switch Agent Profile or Shared PC Mode">Profile</button>
           <button type="button" id="btn-open-quotes" class="btn">Quotes</button>
+          <button type="button" id="btn-present-discovery-shortcut" class="btn btn-present" title="60-Second Family Needs Discovery">Discovery</button>
           <button type="button" id="btn-present-story-shortcut" class="btn btn-present" title="Launch Personal Storyboard">Storyboard</button>
           <button type="button" id="btn-present" class="btn btn-present">Present</button>
           <button type="button" id="btn-export-docx" class="btn btn-amber">Word</button>
@@ -535,6 +536,7 @@
       <span id="present-bridge-text">Highlighted: exact benefits from your story</span>
       <button type="button" id="btn-clear-bridge" class="ph-btn">Clear</button>
     </div>
+    <div id="present-discovery-host" class="present-brief-host hidden"></div>
     <div id="present-storyboard-host" class="present-storyboard-host hidden"></div>
     <div id="present-brief-host" class="present-brief-host hidden"></div>
     <div id="present-spouse-host" class="present-brief-host hidden"></div>
@@ -546,6 +548,7 @@
     <div class="present-hud">
       <button type="button" id="btn-present-exit" class="ph-btn ph-exit">Exit</button>
       <div class="ph-seg" role="group" aria-label="Present View">
+        <button type="button" id="btn-present-discovery" class="ph-btn">Discovery</button>
         <button type="button" id="btn-present-matrix" class="ph-btn is-active">Matrix</button>
         <button type="button" id="btn-present-brief" class="ph-btn">Brief</button>
         <button type="button" id="btn-present-storyboard" class="ph-btn ph-story">Story</button>

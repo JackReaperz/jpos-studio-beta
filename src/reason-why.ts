@@ -2,6 +2,7 @@ import { Decimal } from "decimal.js";
 import { buildSemanticDiff, extractCiLumpSum, extractWaiver } from "./decision-brief";
 import { esc } from "./html-utils";
 import { dailyEstimate, parseMoney } from "./money";
+import { computeNeedsGap } from "./needs-discovery";
 import { fmtRm, visibleProposal } from "./proposal-renderer";
 import type { OptionItem, ProposalState } from "./types";
 
@@ -187,12 +188,20 @@ export function buildReasonWhySummary(state: ProposalState, heroIdx: number): Re
     );
   }
 
-  // 3. Built-in Cushion / Practical Edge
+  // 3. Built-in Cushion / Practical Edge (or tailored Needs Discovery target when present)
+  const nd = state.needs_discovery;
+  const ndGap = nd ? computeNeedsGap(nd) : null;
   const waiver = extractWaiver(visible, idx);
   const ded = getDeductibleText(visible, hero, idx);
   const cv = getProjectedCashValue(visible, hero, idx);
 
-  if (waiver) {
+  if (nd && ndGap && ndGap.unprotectedGap > 0) {
+    bullets.push(
+      isBm
+        ? `Dibina mengikut bil keluarga ${fmtRm(nd.monthly_bills_myr)}/bln dan sasaran perlindungan ${fmtRm(ndGap.totalNeed)} (jurang ${fmtRm(ndGap.unprotectedGap)} untuk ditutup).`
+        : `Built around your ${fmtRm(nd.monthly_bills_myr)}/mo family bills and ${fmtRm(ndGap.totalNeed)} total protection target (${fmtRm(ndGap.unprotectedGap)} gap to close).`,
+    );
+  } else if (waiver) {
     bullets.push(
       isBm
         ? "Termasuk Pengecualian Sumbangan supaya pelan terus aktif walaupun sakit kritikal atau hilang upaya menjejaskan pendapatan."

@@ -1,5 +1,14 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.4.0-alpha.3 (2026-12-28) - "60-Second iPad Needs Discovery -> Storyboard Bridge"
+
+### New & Improved
+- **60-Second iPad Needs Discovery (`src/needs-discovery.ts`):** Added a 100% offline, PDPA-safe interactive discovery screen accessible from the top toolbar (`Discovery`) and Present Mode HUD (`Discovery | Matrix | Brief | Story | Spouse`) with 4 thumb-friendly sliders (`Monthly Family Bills` with `3 / 5 / 10 yrs` runway pills, `Debts to Clear`, `Recovery & Care Buffer`, and `Protection You Already Have`) plus a live inline SVG Gap Ring (`Covered` vs `Unprotected Gap`).
+- **One-Tap Bridge into Storyboard Frame 2:** Tapping `Apply to Storyboard & Quote` saves the prospect's numbers into `state.needs_discovery`, automatically picks their largest priority bucket (`family_bills`, `debt_shield`, or `income_recovery`), seeds Storyboard Frame 2 with their exact RM target, and jumps straight into the live receipt comparison.
+- **Reason Why Card Personalization:** `buildReasonWhySummary()` now references the client's own discovery monthly bills and total protection target / gap in both EN and BM whenever `state.needs_discovery` has an unprotected gap.
+
+---
+
 ## Patch v4.4.0-alpha.2 (2026-12-28) - "Interactive Touch Timeline Chart (Paid vs. Cash Value)"
 
 ### New & Improved

@@ -174,6 +174,14 @@ export interface CustomField {
   value: string;
 }
 
+export interface NeedsDiscoveryInput {
+  monthly_bills_myr: number;
+  runway_years: number;
+  total_debts_myr: number;
+  recovery_buffer_myr: number;
+  existing_cover_myr: number;
+}
+
 export interface ProposalState {
   orientation: Orientation;
   doc_lang?: DocLang;
@@ -218,6 +226,7 @@ export interface ProposalState {
   raw_preview?: string;
   story?: StoryContext;
   reason_why_override?: string[];
+  needs_discovery?: NeedsDiscoveryInput;
 }
 
 export interface ComplianceFinding {

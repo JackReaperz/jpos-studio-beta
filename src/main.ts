@@ -58,7 +58,8 @@ import {
 import { initHelpDialog, initQuickEdit, initSplitter } from "./workspace-ui";
 import { downloadRedactedDebugJson, isDebugMode } from "./debug-inspector";
 import { createClarityController, type PresentViewMode } from "./clarity-controller";
-import { createStoryboardController, type StoryboardController } from "./storyboard-player";
+import { createStoryboardController, type StoryboardController, type StoryboardSeed } from "./storyboard-player";
+import { getDiscoveryTargetForPriority, renderNeedsDiscoveryView } from "./needs-discovery";
 import type { DocLang, Orientation, ParsedQuotation, PlanThemeId, ProductLine, ProposalState } from "./types";
 
 declare global {
@@ -440,12 +441,14 @@ function setPreviewClarityMode(mode: "matrix" | "brief" | "spouse"): void {
   }
 }
 
-function setPresentViewMode(mode: PresentViewMode): void {
+function setPresentViewMode(mode: PresentViewMode, storySeed?: StoryboardSeed): void {
   clarity.state.presentMode = mode;
+  const discHost = el("present-discovery-host");
   const sbHost = el("present-storyboard-host");
   const briefHost = el("present-brief-host");
   const spouseHost = el("present-spouse-host");
   const stage = el("present-stage");
+  const btnDisc = el("btn-present-discovery");
   const btnMatrix = el("btn-present-matrix");
   const btnBrief = el("btn-present-brief");
   const btnStory = el("btn-present-storyboard");
@@ -461,14 +464,17 @@ function setPresentViewMode(mode: PresentViewMode): void {
     });
   }
 
+  const isDiscovery = mode === "discovery";
   const isStory = mode === "storyboard";
   const isBrief = mode === "brief";
   const isSpouse = mode === "spouse";
   const isMatrix = mode === "matrix";
+  discHost?.classList.toggle("hidden", !isDiscovery);
   sbHost.classList.toggle("hidden", !isStory);
   briefHost?.classList.toggle("hidden", !isBrief);
   spouseHost?.classList.toggle("hidden", !isSpouse);
   stage.classList.toggle("hidden", !isMatrix);
+  btnDisc?.classList.toggle("is-active", isDiscovery);
   btnMatrix?.classList.toggle("is-active", isMatrix);
   btnBrief?.classList.toggle("is-active", isBrief);
   btnStory?.classList.toggle("is-active", isStory);
@@ -477,11 +483,25 @@ function setPresentViewMode(mode: PresentViewMode): void {
   if (isStory) {
     el("present-daily").hidden = true;
     el("present-bridge-banner")?.classList.add("hidden");
-    storyboardCtrl.open(state);
+    storyboardCtrl.open(state, storySeed);
     updateSpotlight();
   } else {
     storyboardCtrl.close();
-    if (isBrief) {
+    if (isDiscovery && discHost) {
+      el("present-daily").hidden = true;
+      el("present-bridge-banner")?.classList.add("hidden");
+      renderNeedsDiscoveryView(discHost, state, {
+        onApplyToProposal: (input, topPriority) => {
+          state.needs_discovery = input;
+          renderPreview();
+          setPresentViewMode("storyboard", {
+            priority: topPriority,
+            targetAmount: getDiscoveryTargetForPriority(input, topPriority),
+          });
+        },
+      });
+      updateSpotlight();
+    } else if (isBrief) {
       el("present-daily").hidden = true;
       el("present-bridge-banner")?.classList.add("hidden");
       clarity.renderBriefInto(briefHost, {
@@ -513,6 +533,10 @@ function setPresentViewMode(mode: PresentViewMode): void {
 function renderPresentSheet(): void {
   const overlay = el("present-overlay");
   if (overlay.classList.contains("hidden")) return;
+  if (clarity.state.presentMode === "discovery") {
+    setPresentViewMode("discovery");
+    return;
+  }
   if (clarity.state.presentMode === "storyboard" && storyboardCtrl?.isOpen()) {
     storyboardCtrl.refresh(state);
     return;
@@ -1317,6 +1341,13 @@ el("btn-present-zin").addEventListener("click", () => presentPanzoom?.zoomIn());
 el("btn-present-zout").addEventListener("click", () => presentPanzoom?.zoomOut());
 el("btn-present-zreset").addEventListener("click", () => renderPresentSheet());
 
+el("btn-present-discovery-shortcut")?.addEventListener("click", () => {
+  openPresentMode();
+  setPresentViewMode("discovery");
+});
+el("btn-present-discovery")?.addEventListener("click", () => {
+  setPresentViewMode("discovery");
+});
 el("btn-present-story-shortcut")?.addEventListener("click", () => {
   openPresentMode();
   setPresentViewMode("storyboard");

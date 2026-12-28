@@ -272,8 +272,13 @@ export function renderEmotionalStepHtml(
   </div>`;
 }
 
+export interface StoryboardSeed {
+  priority: StoryPriorityId;
+  targetAmount?: number;
+}
+
 export interface StoryboardController {
-  open: (state: ProposalState) => void;
+  open: (state: ProposalState, seed?: StoryboardSeed) => void;
   close: () => void;
   refresh: (state: ProposalState) => void;
   isOpen: () => boolean;
@@ -574,14 +579,27 @@ export function createStoryboardController(
   );
 
   return {
-    open(state: ProposalState) {
+    open(state: ProposalState, seed?: StoryboardSeed) {
       currentState = state;
       active = true;
-      stepIdx = 0;
-      chosenPriority = undefined;
+      stepIdx = seed?.priority ? 2 : 0;
+      chosenPriority = seed?.priority;
       heroOverride = undefined;
       billItemsByPriority = {};
       activePresetByPriority = {};
+      if (seed?.priority && seed.targetAmount && seed.targetAmount > 0) {
+        const isBm = state.doc_lang === "bm";
+        const label =
+          seed.priority === "debt_shield"
+            ? isBm ? "Jumlah Hutang Keluarga" : "Household Debts to Clear"
+            : seed.priority === "income_recovery"
+              ? isBm ? "Dana Pemulihan & Penjagaan" : "Recovery & Care Buffer"
+              : isBm ? "Bil Bulanan Keluarga" : "Monthly Family Bills";
+        billItemsByPriority[seed.priority] = [
+          { id: "nd-seed", label, amountMyr: seed.targetAmount },
+        ];
+        activePresetByPriority[seed.priority] = "custom";
+      }
       lastDir = "next";
       stopAuto();
       render();

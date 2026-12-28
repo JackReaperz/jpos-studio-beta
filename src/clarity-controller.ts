@@ -9,7 +9,7 @@ import {
 } from "./decision-brief-ui";
 import type { ProposalState } from "./types";
 
-export type PresentViewMode = "matrix" | "brief" | "storyboard" | "spouse";
+export type PresentViewMode = "discovery" | "matrix" | "brief" | "storyboard" | "spouse";
 export type PreviewClarityMode = "matrix" | "brief" | "spouse";
 
 export interface ClarityState {

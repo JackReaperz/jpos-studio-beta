@@ -11,7 +11,18 @@ import { esc } from "./html-utils";
 import { resolveOptionDisplayLabels } from "./mpos-parser";
 import { fmtRm, preparePrintRoot, visibleProposal } from "./proposal-renderer";
 import { buildReasonWhySummary, renderReasonWhyCardHtml } from "./reason-why";
+import { mountTimelineChart } from "./timeline-chart";
 import type { ProposalState } from "./types";
+
+const timelineCleanupMap = new WeakMap<HTMLElement, () => void>();
+
+function cleanupTimelineForHost(host: HTMLElement): void {
+  const prev = timelineCleanupMap.get(host);
+  if (prev) {
+    prev();
+    timelineCleanupMap.delete(host);
+  }
+}
 
 /**
  * Dual-Coding inline SVG icons (100% offline, PNG & Print-safe).
@@ -399,11 +410,13 @@ export function renderLifeBriefView(
   heroIdx: number,
   callbacks: LifeBriefCallbacks,
 ): void {
+  cleanupTimelineForHost(host);
   const visible = visibleProposal(state);
   const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   const brief = buildDecisionBrief(state, heroIdx);
   const isBm = brief.lang === "bm";
   const hasMultiple = visible.options.length >= 2;
+  const hasTimelineData = visible.options.some((o) => (o.all_cash_values?.length ?? 0) > 0);
 
   host.innerHTML = `<div class="lb-shell ${callbacks.compactMode ? "is-compact" : ""}">
     <div class="lb-top-bar">
@@ -482,7 +495,16 @@ export function renderLifeBriefView(
           .join("")}
       </div>
     </section>
+
+    ${hasTimelineData ? '<div class="timeline-chart-slot"></div>' : ""}
   </div>`;
+
+  if (hasTimelineData) {
+    const slot = host.querySelector<HTMLElement>(".timeline-chart-slot");
+    if (slot) {
+      timelineCleanupMap.set(host, mountTimelineChart(slot, state, brief.heroIdx));
+    }
+  }
 
   host.querySelectorAll<HTMLButtonElement>("[data-lb-opt]").forEach((btn) => {
     btn.addEventListener("click", () => callbacks.onSelectHero(Number(btn.dataset.lbOpt) || 0));
@@ -510,6 +532,7 @@ export function renderSpousePageView(
     dropdownOpen?: boolean;
   },
 ): void {
+  cleanupTimelineForHost(host);
   const visible = visibleProposal(state);
   const displayLabels = resolveOptionDisplayLabels(visible.options, visible.plan_name);
   const brief = buildDecisionBrief(state, heroIdx, selectedObjections);

@@ -1,5 +1,14 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.4.0-alpha.2 (2026-12-28) - "Interactive Touch Timeline Chart (Paid vs. Cash Value)"
+
+### New & Improved
+- **Interactive Touch Timeline Chart (`src/timeline-chart.ts`):** Added a tree-shaken Chart.js (`4.6.4`) timeline chart inside Life Brief (Live Preview & Present Mode) comparing **Total Paid** against **Projected Cash Value - Scenario Y (Non-Guaranteed)** with an optional toggle for **Conservative - Scenario X (Non-Guaranteed)**.
+- **Crossover Badge & Live 3-Metric Readout:** Automatically pins the first year where projected Scenario Y cash value reaches or exceeds Total Paid (`Crossover at Age X (Yr Y) · Non-Guaranteed` / `Titik Pulang Modal pada Umur X (Thn Y) · Tidak Dijamin`) and updates Age/Year, Total Paid So Far, and Projected Cash Value + Net Delta live as you drag.
+- **iPad-Friendly Age Scrubber & Memory Cleanup:** Added a thumb-friendly range slider right below the chart (auto-hidden in `@media print`) and guaranteed `chart.destroy()` cleanup before every re-mount or view switch to prevent iPad Safari canvas leaks.
+
+---
+
 ## Patch v4.4.0-alpha.1 (2026-12-28) - "Auto-Generated 'Why We Picked This Plan' Card"
 
 ### New & Improved

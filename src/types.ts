@@ -217,6 +217,7 @@ export interface ProposalState {
   detected_rules?: DetectedRuleSummary[];
   raw_preview?: string;
   story?: StoryContext;
+  reason_why_override?: string[];
 }
 
 export interface ComplianceFinding {

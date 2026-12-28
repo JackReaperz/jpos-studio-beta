@@ -10,6 +10,7 @@ import { download } from "./download";
 import { esc } from "./html-utils";
 import { resolveOptionDisplayLabels } from "./mpos-parser";
 import { fmtRm, preparePrintRoot, visibleProposal } from "./proposal-renderer";
+import { buildReasonWhySummary, renderReasonWhyCardHtml } from "./reason-why";
 import type { ProposalState } from "./types";
 
 /**
@@ -301,6 +302,9 @@ export function buildSpouseSheetHtml(
           .join("")}
       </div>
     </section>
+
+    <!-- BLOCK 2B: WHY WE PICKED THIS PLAN -->
+    ${renderReasonWhyCardHtml(buildReasonWhySummary(state, brief.heroIdx))}
 
     <!-- BLOCK 3: 1 TO 4 TAILORED QUESTIONS -->
     <section class="sp-section">

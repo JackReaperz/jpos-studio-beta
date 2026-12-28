@@ -1,5 +1,15 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.4.0-alpha.1 (2026-12-28) - "Auto-Generated 'Why We Picked This Plan' Card"
+
+### New & Improved
+- **Auto-Generated "Why We Picked This Plan" Card (`src/reason-why.ts`):** Added a concise 2-to-3 bullet summary card directly on the Spouse Page (Live Preview, Present Mode, 1-Page Spouse PDF, and WhatsApp PNG) in both English (`Why We Picked This Plan`) and Bahasa Melayu (`Kenapa Pelan Ini Dipilih`).
+- **Real RM Trade-Offs & Value Anchors:** Uses `buildSemanticDiff()` to highlight exact annual/monthly savings (for budget-friendly picks) or daily upgrade cost plus added coverage (for higher-tier picks), paired with the hero plan's core protection limit and built-in safeguard (Waiver, deductible structure, or clearly labeled Non-Guaranteed cash value).
+- **Custom Override Ready:** Added optional `reason_why_override?: string[]` to `ProposalState` so custom advisor edits stay preserved cleanly while keeping older saved proposals 100% compatible.
+- **1-Page Print Safe:** Styled `.reason-why-card` with compact `@media print` rules (`break-inside: avoid`) so the Spouse Summary stays comfortably on a single A4 page.
+
+---
+
 ## Patch v4.3.0-beta.8 (2026-12-28) - "Evo Signature Dual Deductible, R&B 20% Escalator, Medical Table Completeness & Error Catalogue"
 
 ### Fixed

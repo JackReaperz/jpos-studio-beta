@@ -1,204 +1,225 @@
 # JPOS Studio Beta - Patch Notes
 
-## Patch v5.0.0-alpha.6 (2026-12-29) - "Dead Code Cleanup & Release Boundary Audit"
+## Patch v5.0.0-alpha.6 (2026-12-29) - "Spring Cleaning Day"
 
-### Removed & Updated
-- **[PRO-TRIAL] Removed Unused Legacy v1 Story Code:** Deleted 1,420 lines of unused v1 story files (`src/story-engine.ts`, `src/story-renderer.ts`, `tests/story.test.ts`) fully superseded by `src/storyboard-model.ts` and `src/storyboard-player.ts` (kept `src/story-art.ts`), and removed `story-engine.ts` from `LEGACY_LARGE_FILES` in `scripts/hygiene-check.mjs`.
-- **[CORE] Updated Release Boundary (`docs/RELEASE_BOUNDARY.md`):** Added `src/chart-modes.ts`, `src/decision-brief.ts`, and `src/clarity-controller.ts` to Section 2 (`[PRO-TRIAL]`), marked the entire `src/decision-brief-ui.ts` module as `[PRO-TRIAL]`, and removed the deleted v1 story filenames.
+### Quality of Life
+- **Lighter, Snappier App:** Cleared out over 1,400 lines of retired first-generation Story code that had been sitting around collecting dust ever since the interactive Storyboard took over. Every single Storyboard feature, sketch, and bill calculator stays untouched.
+- **Cleaner Free vs. Beta Roadmap:** Updated our internal release checklist so official free-edition parser fixes stay neatly separated from Beta presentation features.
 
----
-
-## Patch v5.0.0-alpha.5 (2026-12-29) - "[PRO-TRIAL] Storyboard Narrative Beat & Visual Restraint Overhaul"
-
-### Improved
-- **[PRO-TRIAL] Calm 3-Beat Narrative Copy (`src/storyboard-model.ts`):** Added `buildNarrativeBeatCopy()` across all 5 priorities (`family_bills`, `hospital_savings`, `income_recovery`, `debt_shield`, `wealth_legacy`) in natural Malaysian English and Bahasa Melayu - pairing a grounded normal-life baseline, a respectful pause-weight line, and a single focal-number quiet-relief headline (with clear `Non-Guaranteed` / `Tidak Dijamin` tags whenever projected cash value is shown).
-- **[PRO-TRIAL] Visual Restraint & iPad Pacing (`src/storyboard-player.ts` & `src/styles.css`):** Replaced the top progress bar with a minimal 4-dot indicator, added generous vertical breathing room and subtle tension-to-release surfaces (calm slate -> warm amber shortfall focus -> crisp emerald relief), enforced `44px` minimum height on iPad `Back` / `Next` buttons, and added `220ms ease-out` transitions honoring `prefers-reduced-motion: reduce`.
+*Under the Hood:* Less unused code means faster builds, quicker page loads on iPad Safari, and fewer surprises when backporting parser fixes.
 
 ---
 
-## Patch v5.0.0-alpha.4 (2026-12-29) - "[PRO-TRIAL] Smart 3-Mode Decision Charts"
+## Patch v5.0.0-alpha.5 (2026-12-29) - "The Calm Storyboard Overhaul"
 
 ### New & Improved
-- **[PRO-TRIAL] Smart 3-Mode Chart Math & Auto-Detection (`src/chart-modes.ts`):** Added pure `Decimal`-powered chart builders and `detectBestChartMode()` so each plan automatically opens in its most persuasive visual mode: `Medical Inflation` for Evo Signature / Evolusi / Shield medical plans, `Cash Value` for Majestik / Nova / Mega Plus plans with cash value projections, and `Day-1 Leverage` for Hibah / CI / Debt plans like Chinta, Yaqeen, and Inspirasi.
-- **[PRO-TRIAL] 3-Mode Decision Chart Upgrade (`src/timeline-chart.ts` & `src/styles.css`):** Registered tree-shaken `BarController` / `BarElement` alongside existing line components, added 38px+ touch-friendly mode switcher pills (`Medical Inflation`, `Day-1 Leverage`, `Cash Value`), Storytelling-with-Data action headlines in EN and BM, illustrative 12%/yr medical inflation curve vs. RM100k company card, horizontal Day-1 leverage bar chart, and guaranteed `chart.destroy()` cleanup on every mode or option switch.
-- **[PRO-TRIAL] Universal Life Brief Chart Slot (`src/decision-brief-ui.ts`):** Enabled the Decision Chart mount slot whenever any option is loaded so medical-only and 0-cash-value protection plans also render their optimal chart automatically.
+- **Respectful 3-Beat Story Copy (EN & BM):** Rewrote all 5 Storyboard journeys - Family Bills, Hospital Savings, Recovery & Care Costs, Debt Shield, and Wealth & Legacy - in warm, everyday Malaysian English and natural Bahasa Melayu. Each story now flows calmly from normal daily life, to the real human weight behind an unexpected bill, to one clear daily figure that unlocks peace of mind (with `Non-Guaranteed` / `Tidak Dijamin` clearly marked wherever projected cash value appears).
+- **Magazine-Clean Visual Breathing Room:** Added calmer spacing and subtle mood shifts across frames - neutral slate for everyday life, soft amber on the shortfall box (no more screaming alarm-red), and crisp emerald when the protection steps in.
+- **Minimal 4-Dot Progress & Thumb-Friendly iPad Controls:** Swapped the heavy top progress bar for a quiet 4-dot tracker and bumped `Back` and `Next` buttons up to a generous 44px height for effortless one-thumb tapping across a cafe table.
+
+*Under the Hood:* Smooth 220ms transitions run on pure browser styling with zero heavy animation libraries, and automatically calm down if a device has Reduce Motion turned on.
 
 ---
 
-## Patch v5.0.0-alpha.3 (2026-12-29) - "Realistic Malaysian Storyboard Benchmarks & Core/Pro Boundary"
+## Patch v5.0.0-alpha.4 (2026-12-29) - "Charts That Actually Match the Plan"
 
-### Improved
-- **[PRO-TRIAL] Realistic Malaysian Storyboard Presets (`src/storyboard-model.ts`):** Rebalanced all 3 Critical Illness recovery presets (`RM60k`, `RM120k`, `RM220k`) so bed/wheelchair gear stays under RM10k while lost income, private rehab (RM150-RM280/session), and caregiver costs carry realistic Malaysian weights. Updated `family_bills` preset labels to EPF Belanjawanku Klang Valley life stages (`Single w/ Car · RM3k/mo`, `Married Couple · RM5k/mo`, `Family (2 Kids) · RM8k/mo`).
-- **[PRO-TRIAL] Live Benchmark Citations (`src/storyboard-player.ts`):** Added subtle `sourceNote` captions right below the Storyboard Frame 2 receipt for Family Bills (EPF Belanjawanku), CI Recovery (Malaysian private rehab), Hospital Savings (15%-16% medical inflation & RM100k+/yr targeted cancer care), and Wealth & Legacy (EPF 2026-2028 Basic & Adequate Savings benchmarks).
-- **[CORE] Official Core vs. Pro Release Boundary (`docs/RELEASE_BOUNDARY.md`):** Documented the exact file boundary between `[CORE]` modules safe to backport into Official Free `jpos-studio` and `[PRO-TRIAL]` presentation/share modules, along with a 3-step cherry-pick checklist.
+### New & Improved
+- **Smart 3-Mode Decision Charts:** No more showing a cash-value chart on a pure medical card and pretending it makes sense. The app now automatically picks the visual that best explains the plan you uploaded:
+  - `Medical Inflation` for Evo Signature, Evolusi, and Shield plans - shows how a RM100,000 hospital bill grows at an illustrative 12%/yr against a typical RM100k company card versus your plan's annual limit.
+  - `Day-1 Leverage` for Hibah, CI, and debt-protection plans like Chinta, Yaqeen, and Inspirasi - compares Year-1 contribution side by side with Day-1 instant family protection and how many years it would take to save manually.
+  - `Cash Value` for Majestik, Nova, and Mega Plus plans with cash value tables - keeps the interactive age scrubber and crossover badge.
+- **Instant Mode Switching & Action Headlines:** Tap `Medical Inflation`, `Day-1 Leverage`, or `Cash Value` anytime to compare angles live, backed by clear takeaway headlines in EN and BM.
+- **Charts for Every Quote:** Even medical-only or zero-cash-value quotes now display their optimal visual chart automatically inside `Brief`.
+
+*Under the Hood:* Every chart mode cleans up its previous canvas memory before redrawing so iPad Safari stays buttery smooth no matter how many times you flip between options.
 
 ---
 
-## Patch v5.0.0-alpha.2 (2026-12-28) - "Red-Team Security, Trust & iPad Polish Pass"
+## Patch v5.0.0-alpha.3 (2026-12-29) - "Real Malaysian Numbers, Not Made-Up Ones"
+
+### New & Improved
+- **Realistic Malaysian CI Recovery Presets:** Rebalanced the `RM60k`, `RM120k`, and `RM220k` Critical Illness recovery presets so a home hospital bed and wheelchair stay realistically under RM10,000, while lost income, private rehab (RM150-RM280/session), and caregiver support carry their real Malaysian weight.
+- **EPF Belanjawanku Life-Stage Presets:** Updated monthly Family Bills buttons to match familiar Klang Valley benchmarks (`Single w/ Car · RM3k/mo`, `Married Couple · RM5k/mo`, `Family (2 Kids) · RM8k/mo`).
+- **Subtle Source Citations Right Below the Receipt:** Prospects and skeptical spouses can now see the real Malaysian references tucked neatly under the Storyboard receipt (EPF Belanjawanku, Malaysian private rehab estimates, 15%-16% medical inflation, and EPF 2026-2028 retirement benchmarks).
+
+*Under the Hood:* Also established a clear internal boundary between free core parser improvements and Beta presentation tools so bug fixes can ship to everyone faster.
+
+---
+
+## Patch v5.0.0-alpha.2 (2026-12-28) - "The Skeptical Spouse & Security Patch"
 
 ### Fixed
-- **Zero-Knowledge Share Worker Hardening (`worker/share-api.ts`):** Removed the `"*"` CORS wildcard in favor of an explicit `ALLOWED_ORIGINS` allowlist (`403` for unrecognized write origins), added optional `SHARE_WRITE_KEY` write protection, and split KV storage into `blob:<id>` (written once) and `stats:<id>` (tiny counter JSON) so anonymous pings never rewrite encrypted payloads.
-- **Expanded PDPA Scrubbing (`src/pdf-engine.ts` & `src/share-crypto.ts`):** Extended `redactNric()` to catch space-separated NRICs (`880101 14 5566`) alongside hyphenated and compact forms, and scrubbed emails, Malaysian phone numbers, and certificate/policy IDs from free-text fields before encrypting share payloads.
-- **Reason Why Copy & Honest Coverage Framing (`src/reason-why.ts`):** Fixed duplicated boolean/multi-line diff strings (`+Included (Included)`) and updated Discovery bullets to state exact coverage vs. target (`Covers RMX of your RMY protection target (RMZ gap remaining)`).
-- **Safari Memory Leak & Beacon Reliability (`src/share-client.ts` & `src/decision-brief-ui.ts`):** Exported `cleanupTimelineForHost()` to destroy Chart.js instances on every client viewer tab switch and added `pagehide` beacon support for iOS/iPad Safari.
-- **Error Catalogue & 0-Rider Parser Wiring (`src/mpos-parser.ts` & `src/import.ts`):** Wired `[JPOS-PDF-001]`, `[JPOS-PDF-002]` (scanned empty-text PDF), and `[JPOS-PDF-003]` into PDF parsing, added a Basic Plan fallback for 0-rider traditional plans (`0754` Inspirasi / `4001` Yaqeen), stripped honorifics when matching client names in batches, and allowed non-blocking Takaful vs. Conventional batch comparisons.
+- **Cleaner "Why We Picked This Plan" Copy:** Fixed awkward repeated wording like `+Included (Included)` and made sure Discovery summaries stay 100% honest about partial coverage (showing exactly how much is covered and how much gap remains instead of over-claiming).
+- **Stronger Privacy Scrubbing on Shared Links:** Expanded NRIC masking to catch space-separated ICs (`880101 14 5566`) alongside hyphenated and compact ones, and automatically strips emails, Malaysian phone numbers, and certificate numbers from notes before creating a share link.
+- **Clearer PDF Error Messages:** Uploading a scanned photo PDF with no selectable text, a locked PDF, or a broken 0-page file now displays a clear error code and plain next step instead of leaving you guessing.
+- **0-Rider Plans & Honorific-Safe Batch Imports:** Traditional 0-rider plans like i-Great Inspirasi and i-Great Yaqeen now capture their basic sum covered reliably, honorifics like `MR`, `PUAN`, or `DR` no longer break multi-PDF name matching, and comparing a Takaful plan against a Conventional plan now shows a gentle warning instead of blocking your import.
+- **iPad Safari Memory & View-Ping Reliability:** Fixed a subtle canvas leak when clients switched tabs in shared links and ensured closing a Safari tab still records the final reading time cleanly.
 
-### Improved
-- **iPad Touch Targets, Timeline Default & Spouse Print Fit (`src/styles.css`, `src/timeline-chart.ts`, `src/main.ts`):** Enforced `min-height: 38px` on iPad pill/action buttons, defaulted non-crossover timelines to Year 10/20 with an early-years surrender note, tightened 1-page Spouse PDF print spacing, and added a clean prompt if Discovery is opened on an empty workspace.
+### Quality of Life
+- **Bigger iPad Touch Targets & Safer Defaults:** Enforced comfortable 38px+ button heights across pills, defaulted non-crossover cash value timelines to Year 10 or Year 20 with an honest early-years surrender note, tightened 1-page `Spouse Page` print spacing, and added a friendly prompt if `Discovery` is opened before loading a quote.
+
+*Under the Hood:* Tightened server origin checks on share links and separated tiny anonymous view counters from the encrypted proposal blob so reading stats stay fast and cheap.
 
 ---
 
-## Patch v5.0.0-alpha.1 (2026-12-28) - "Zero-Knowledge Shareable Client Links & View Tracking"
+## Patch v5.0.0-alpha.1 (2026-12-28) - "Zero-Knowledge Client Share Links"
 
 ### New & Improved
-- **Zero-Knowledge Browser Encryption (`src/share-crypto.ts`):** Scrubs NRIC numbers via `redactNric()` and strips `raw_preview` / debug fields before compressing with `fflate` and encrypting locally with Web Crypto `AES-GCM` (256-bit). The decryption key stays strictly in the URL `#k=` fragment and is never transmitted to any server.
-- **Free-Tier Cloudflare Worker API (`worker/share-api.ts` & `worker/wrangler.toml`):** Added a lightweight Cloudflare KV Worker (`JPOS_SHARES`) with `POST /api/shares` (auto-expiring in 14 days by default, max 30 days, 512KB cap), `GET /api/shares/:id`, anonymous `POST /api/shares/:id/ping` (`{ tab, seconds }` only, zero PII/IP), and bearer-protected `GET /api/shares/:id/stats`, plus a 3-step deployment guide in `docs/SHARE_SETUP.md`.
-- **Read-Only Client Viewer & Agent Link Activity (`src/share-client.ts`):** Opening `?share=<id>#k=<key>` decrypts locally into a clean read-only client view (`Matrix | Brief | Story | Spouse`) with anonymous tab-time beacons. Agents get a `Share Link` popover in the top toolbar to copy WhatsApp-ready links and refresh anonymous view stats (`Opened 3x · Spouse Page 48s · Matrix 32s`), while offline GitHub Pages mode continues working cleanly when `VITE_SHARE_API_URL` is unset.
+- **One-Tap `Share Link` for WhatsApp:** Send clients a clean, read-only web link (`Matrix | Brief | Story | Spouse`) they can open on their phone or show their spouse at home - without any editor clutter or PDF pinching.
+- **Privacy-First End-to-End Encryption:** Your client's NRIC and raw PDF text are stripped first, then the proposal is encrypted right inside your browser before anything leaves your device. The unlock key lives only in the link's `#k=` fragment, so the server never sees your client's numbers. Links auto-expire after 14 days (up to 30 days max).
+- **Anonymous `Link Activity` Tracker:** Tap to refresh and see a simple, privacy-friendly summary like `Opened 3x · Spouse Page 48s · Matrix 32s` - no cookies, no IP logging, and no personal tracking. Offline mode keeps working normally even when sharing is not configured.
+
+*Under the Hood:* Uses your browser's built-in 256-bit AES-GCM encryption paired with a lightweight free-tier cloud relay that only ever stores scrambled gibberish and anonymous tab seconds.
 
 ---
 
-## Patch v4.4.0-alpha.3 (2026-12-28) - "60-Second iPad Needs Discovery -> Storyboard Bridge"
+## Patch v4.4.0-alpha.3 (2026-12-28) - "60-Second iPad Needs Discovery"
 
 ### New & Improved
-- **60-Second iPad Needs Discovery (`src/needs-discovery.ts`):** Added a 100% offline, PDPA-safe interactive discovery screen accessible from the top toolbar (`Discovery`) and Present Mode HUD (`Discovery | Matrix | Brief | Story | Spouse`) with 4 thumb-friendly sliders (`Monthly Family Bills` with `3 / 5 / 10 yrs` runway pills, `Debts to Clear`, `Recovery & Care Buffer`, and `Protection You Already Have`) plus a live inline SVG Gap Ring (`Covered` vs `Unprotected Gap`).
-- **One-Tap Bridge into Storyboard Frame 2:** Tapping `Apply to Storyboard & Quote` saves the prospect's numbers into `state.needs_discovery`, automatically picks their largest priority bucket (`family_bills`, `debt_shield`, or `income_recovery`), seeds Storyboard Frame 2 with their exact RM target, and jumps straight into the live receipt comparison.
-- **Reason Why Card Personalization:** `buildReasonWhySummary()` now references the client's own discovery monthly bills and total protection target / gap in both EN and BM whenever `state.needs_discovery` has an unprotected gap.
+- **Hand Over the iPad (`Discovery`):** Added a 60-second interactive discovery screen in both the top bar and Present Mode (`Discovery | Matrix | Brief | Story | Spouse`). Clients slide 4 big thumb-friendly bars - Monthly Family Bills (with `3 / 5 / 10 yrs` runway buttons), Debts to Clear, Recovery & Care Buffer, and Protection You Already Have - while a live Gap Ring shows what is covered versus exposed.
+- **One-Tap Bridge to Storyboard:** Tapping `Apply to Storyboard & Quote` automatically picks the client's biggest gap, loads their exact RM target straight into the Storyboard receipt, and jumps right into the visual comparison.
+- **Personalized "Why We Picked This Plan":** When a client completes Discovery, the `Spouse Page` summary automatically reflects their own monthly bills and protection target in EN or BM.
+
+*Under the Hood:* Runs 100% offline with exact decimal math so there is zero rounding drift and zero client data ever sent over the internet.
 
 ---
 
-## Patch v4.4.0-alpha.2 (2026-12-28) - "Interactive Touch Timeline Chart (Paid vs. Cash Value)"
+## Patch v4.4.0-alpha.2 (2026-12-28) - "Touch-Friendly Paid vs. Cash Value Timeline"
 
 ### New & Improved
-- **Interactive Touch Timeline Chart (`src/timeline-chart.ts`):** Added a tree-shaken Chart.js (`4.6.4`) timeline chart inside Life Brief (Live Preview & Present Mode) comparing **Total Paid** against **Projected Cash Value - Scenario Y (Non-Guaranteed)** with an optional toggle for **Conservative - Scenario X (Non-Guaranteed)**.
-- **Crossover Badge & Live 3-Metric Readout:** Automatically pins the first year where projected Scenario Y cash value reaches or exceeds Total Paid (`Crossover at Age X (Yr Y) · Non-Guaranteed` / `Titik Pulang Modal pada Umur X (Thn Y) · Tidak Dijamin`) and updates Age/Year, Total Paid So Far, and Projected Cash Value + Net Delta live as you drag.
-- **iPad-Friendly Age Scrubber & Memory Cleanup:** Added a thumb-friendly range slider right below the chart (auto-hidden in `@media print`) and guaranteed `chart.destroy()` cleanup before every re-mount or view switch to prevent iPad Safari canvas leaks.
+- **Interactive Cash Value Timeline:** Added a smooth line chart inside `Brief` (in both Live Preview and Present Mode) comparing **Total Paid** against **Projected Cash Value - Scenario Y (Non-Guaranteed)**, with an optional checkbox to overlay **Conservative - Scenario X (Non-Guaranteed)**.
+- **Automatic Crossover Pin & Live Readout:** Spots the exact age and policy year where projected Scenario Y cash value catches up to Total Paid (`Crossover at Age X (Yr Y) · Non-Guaranteed`) and updates Age/Year, Total Paid, and Net Difference live as you drag.
+- **One-Finger iPad Scrubber:** Drag the wide slider beneath the chart to inspect any policy year effortlessly without hunting for tiny hover tooltips. The slider neatly hides itself when printing to PDF.
+
+*Under the Hood:* Bundles only the lean chart pieces needed for lines and tooltips so the app stays light and responsive on older iPads.
 
 ---
 
-## Patch v4.4.0-alpha.1 (2026-12-28) - "Auto-Generated 'Why We Picked This Plan' Card"
+## Patch v4.4.0-alpha.1 (2026-12-28) - "The 'Why We Picked This Plan' Card"
 
 ### New & Improved
-- **Auto-Generated "Why We Picked This Plan" Card (`src/reason-why.ts`):** Added a concise 2-to-3 bullet summary card directly on the Spouse Page (Live Preview, Present Mode, 1-Page Spouse PDF, and WhatsApp PNG) in both English (`Why We Picked This Plan`) and Bahasa Melayu (`Kenapa Pelan Ini Dipilih`).
-- **Real RM Trade-Offs & Value Anchors:** Uses `buildSemanticDiff()` to highlight exact annual/monthly savings (for budget-friendly picks) or daily upgrade cost plus added coverage (for higher-tier picks), paired with the hero plan's core protection limit and built-in safeguard (Waiver, deductible structure, or clearly labeled Non-Guaranteed cash value).
-- **Custom Override Ready:** Added optional `reason_why_override?: string[]` to `ProposalState` so custom advisor edits stay preserved cleanly while keeping older saved proposals 100% compatible.
-- **1-Page Print Safe:** Styled `.reason-why-card` with compact `@media print` rules (`break-inside: avoid`) so the Spouse Summary stays comfortably on a single A4 page.
+- **Instant Spouse-Ready Rationale:** Added an auto-generated **Why We Picked This Plan** (`Kenapa Pelan Ini Dipilih` in BM) card right on the `Spouse Page` - appearing automatically in Live Preview, Present Mode, 1-Page Spouse PDF, and WhatsApp PNG.
+- **Real RM Trade-Offs, Zero Fluff:** Automatically summarizes 2 to 3 concrete takeaways using your actual quoted numbers: exact yearly savings (or daily upgrade cost plus added cover), core protection limit, and a built-in safeguard like Waiver or deductible structure.
+- **Fits Cleanly on One A4 Page:** Styled tightly for print so the full Spouse Summary still lands cleanly on a single page without awkward page splits.
+
+*Under the Hood:* Compares your shortlisted option against the rest of the quote automatically while still supporting custom advisor overrides on saved proposals.
 
 ---
 
-## Patch v4.3.0-beta.8 (2026-12-28) - "Evo Signature Dual Deductible, R&B 20% Escalator, Medical Table Completeness & Error Catalogue"
+## Patch v4.3.0-beta.8 (2026-12-28) - "Evo Signature Medical Table Completeness"
 
 ### Fixed
-- **Evo Signature Dual Deductible (`TGJ` vs `Non-TGJ`):** Widened the PDS deductible scan window to 90 characters, continued scanning full PDS pages for both TGJ and Non-TGJ amounts before breaking early on Signature plans, and normalized single RM500 Signature deductibles to `RM500 @ TGJ Hospital` / `RM1,000 @ Non-TGJ Hospital` while preserving explicit pairs and `Zero Deductible`.
+- **Evo Signature Dual Deductible Restored:** Fixed cases where only one deductible amount appeared on Signature quotes. The decoder now scans full Product Disclosure Sheet pages and displays both `RM500 @ TGJ Hospital` and `RM1,000 @ Non-TGJ Hospital` cleanly (while still respecting `Zero Deductible` when quoted).
 
 ### New & Improved
-- **Room & Board 20% / 5-Year Escalator & Max R&B Cap:** Added structured medical metadata in `src/data/product-catalog.json` for `i-Medi Signature` and `i-Medi Evolusi`. Comparison matrix cells now show `(Increases by 20% every 5 yrs subject to no claims)` and `Max R&B = RM.../Day` (2x base R&B).
-- **Complete Medical Table Details:** Automatically appends `No Lifetime Limit` under `Annual Limit`, inserts the `Outpatient Benefits` row (`5% co-takaful up to RM500/cert yr @ GE Panel Clinics for 12 Specified Illnesses`) right below `Deductible`, and displays `(Auto Extension Until Age 100)` on Signature/Evolusi plans maturing at Age 80.
-- **Centralized Error Catalogue (`src/error-catalog.ts` & `docs/ERROR_CATALOG.md`):** Added structured `JPOS-PDF-*`, `JPOS-PARSE-*`, and `JPOS-EXP-*` error codes with `formatCatalogError(code, detail?)` and a quick-reference troubleshooting table.
+- **Room & Board 20% / 5-Year Escalator & Max Cap:** Medical tables for i-Medi Signature and i-Medi Evolusi now automatically show `(Increases by 20% every 5 yrs subject to no claims)` and the 2x `Max R&B` cap right under the daily rate.
+- **Complete Medical Details:** Automatically adds `No Lifetime Limit` under `Annual Limit`, inserts an `Outpatient Benefits` row (`5% co-takaful up to RM500/cert yr @ GE Panel Clinics for 12 Specified Illnesses`) right below `Deductible`, and notes `(Auto Extension Until Age 100)` when coverage matures at Age 80.
+- **Structured Error Codes:** Introduced clear, searchable error codes for PDF, parser, and export issues so troubleshooting takes seconds instead of guesswork.
+
+*Under the Hood:* Medical benefit notes and escalator rules now live in the declarative product catalog so future Great Eastern plan tweaks take a tiny data update instead of rewriting parser logic.
 
 ---
 
-## Patch v4.3.0-beta.7 (2026-12-28) - "Catalog Parser Wiring, Shared Utils & Auto Hygiene Guard"
+## Patch v4.3.0-beta.7 (2026-12-28) - "No More Plan-Code Hijacks"
 
 ### Fixed
-- **Plan-Code Rider Hijack Prevention:** Removed the 7 base plan codes (`0738`, `0754`, `0758`, `0764`, `4001`, `4004`, `4005`) from the `basic_death_tpd` rider entry so combined strings like `"0738 - J184 Medi Evolusi 200"` always resolve to the actual medical rider (`medical_evolusi`) instead of Basic Death/TPD.
-- **Longest-Code-First Matching:** Multi-token rider codes such as `"J89 T ELCI"` now match before shorter substrings like `"J89"`, preventing early-stage CI riders from being misclassified as standard accelerating CI.
+- **Stopped Base Plan Codes from Hijacking Medical Riders:** Previously, a combined rider line starting with `0738` could accidentally get matched as Basic Death/TPD instead of i-Medi Evolusi. Base plan codes now stay strictly in the plan list where they belong.
+- **Smarter Multi-Word Rider Matching:** Longer rider codes like `J89 T ELCI` now match before shorter codes like `J89`, preventing early-stage Critical Illness riders from getting mixed up with standard accelerating CI.
 
 ### New & Improved
-- **Catalog Plan Lookup Wired into MPOS Parser:** Connected `matchPlanFromCatalog()` into `src/mpos-parser.ts` so plan codes and shorthand names (like `0754` / `Inspirasi` -> `i-Great Inspirasi` and `4001` / `Yaqeen` -> `i-Great Yaqeen`) resolve cleanly to canonical plan names while keeping Evo, Mega Plus, Nova, Majestik, and Chinta behavior unchanged.
-- **Shared Utility Modules:** Consolidated copy-pasted `esc()` and `escAttr()` helpers into `src/html-utils.ts`, moved `parseMoney()` into `src/money.ts`, deduplicated `matchCatalogItem<T>()` in `src/product-catalog.ts`, and removed the duplicate `translateSectionLabel()` from `src/proposal-renderer.ts`.
-- **Automatic Local Hygiene Guard (`npm run check:hygiene`):** Added a fast zero-dependency script (`scripts/hygiene-check.mjs`) and `.agents/rules/code-hygiene.md` to catch duplicate top-level helpers, accidental em dashes, and oversized new files before every release.
+- **Cleaner Plan Name Recognition:** Shorthand plan codes and names like `0754` / `Inspirasi` and `4001` / `Yaqeen` now resolve automatically to their official full plan names (`i-Great Inspirasi`, `i-Great Yaqeen`).
+
+*Under the Hood:* Consolidated repeated money and text helpers into shared utilities and added a sub-second automated hygiene guard to catch duplicate code and formatting slips before every release.
 
 ---
 
-## Patch v4.3.0-beta.6 (2026-12-27) - "Product-Name Columns, Inline Table Diffs, Moveable Diff Card & Name Formatting"
+## Patch v4.3.0-beta.6 (2026-12-27) - "Product-Name Columns & Drag-Anywhere Diffs"
 
 ### New & Improved
-- **Product-Name Column Labels (`Evo 1`, `Evo 2`, `Nova 1`, `Nova 2`, `Chinta`):** Replaced generic `Option A / B / C / D` auto-labels with short product names so you and clients can scan plans instantly (unique plans show as `Chinta`; duplicates auto-number as `Evo 1`, `Evo 2`).
-- **Auto-Capitalized Client Names & Title-Case Honorifics:** Extracted PDF client names now auto-capitalize cleanly (`ahmad razak` / `AHMAD RAZAK` -> `Ahmad Razak`, keeping `bin` / `binti` / `a/l` lowercase) and convert ALL-CAPS honorifics (`MR`, `MRS`, `ENCIK`, `PUAN`, `DR`, etc.) to normal first-letter capitalization (`Mr`, `Mrs`, `Encik`).
-- **Moveable & Resizable Plan Difference Window:** Drag the `PLAN DIFFERENCE` header bar anywhere on screen (mouse or touch) and resize from the bottom-right corner handle so it never covers the matrix or skin.
-- **High-Contrast Inline "Before vs After" Table Diffs:** Turning on `Diffs Only` now tags the compared columns with **BEFORE** and **AFTER** header badges (including the monthly delta) and highlights every changed `AFTER` cell directly inside the matrix with bright green/red delta badges matching the Plan Difference card.
+- **Instant Product-Name Headers (`Evo 1`, `Evo 2`, `Chinta`):** Replaced generic `Option A / B / C` column labels with short product names so clients can tell plans apart at a glance (duplicates auto-number cleanly as `Evo 1`, `Evo 2`).
+- **Polite Client Name Formatting:** ALL-CAPS or lowercase PDF names now auto-capitalize cleanly (`AHMAD BIN RAZAK` -> `Ahmad bin Razak`), and honorifics like `MR`, `ENCIK`, or `PUAN` format neatly as `Mr`, `Encik`, `Puan`.
+- **Moveable & Resizable `PLAN DIFFERENCE` Window:** Drag the Plan Difference card anywhere on screen by its header bar and resize it from the bottom-right corner so it never sits on top of the number you are pointing at.
+- **Inline Before vs. After Table Highlights:** Turning on `Diffs Only` now badges the compared columns with `BEFORE` and `AFTER` headers (including the monthly difference) and drops crisp green/red delta tags right inside changed cells.
 
 ### Fixed
-- **Present Mode Daily Cost Breakdown Restored:** Moved `#present-daily` outside `.present-hud`'s horizontal scroll container so tapping any plan column in Present Mode reliably displays the floating daily cost estimate and delta chips again.
+- **Present Mode Daily Cost Popup Restored:** Tapping any plan column in Present Mode once again floats the daily cost breakdown cleanly above the bottom toolbar instead of getting clipped inside the scroll bar.
+
+*Under the Hood:* Moved the daily cost popup outside the horizontal scroll container and upgraded the floating diff card to support both mouse and touch pointer dragging.
 
 ---
 
-## Patch v4.3.0-beta.5 (2026-12-27) - "Full GETB Plan & Rider Code Catalog"
+## Patch v4.3.0-beta.5 (2026-12-27) - "All 7 GETB Plans & Internal Rider Codes"
 
 ### New & Improved
-- **All 7 Great Eastern Takaful Base Plans Mapped (`product-catalog.json` v4.3.0):** Added structured plan definitions and a new `matchPlanFromCatalog()` lookup for `i-Great Evo` (`0738`), `i-Great Inspirasi` (`0754`), `i-Great Nova` (`0758`), `i-Great Mega Plus` (`0764`), `i-Great Yaqeen` (`4001`), `i-Great Majestik` (`4004`), and `i-Great Chinta` (`4005`) with entry age bounds, payment terms, and product types.
-- **Full Internal GETB `J`/`A` Rider Codes & Dependency Metadata:** Added internal codes (`J200`, `J201`, `J183`, `J184`, `J187`, `J190`, `J107`, `J135`, `J79`, `J99`, `J137`, `J113`, `J42`, `J98`, `J138`, `J112`, `A402`, `J125`, `J126`, `J96`, `J97`, `J407`, `J169`, `J72`, `J139`), 6 distinct new rider entries (`Shield Step Up 150`, `CI Unit-Deducting`, `Contributor Plus`, `Provider Assist`, `Contributor Assist`, `Protection Booster`), `requires_codes` / `replaces_codes` relationships, `requires_payer` / `unit_deducting` flags, and `commission_profile` tagging.
-- **Dev Note:** Schema validation in `src/product-catalog.ts` now validates `plans`, rider dependencies, and `commission_profile` via Valibot while keeping `matchRiderFromCatalog()` 100% backwards-compatible.
+- **Full 7-Plan Great Eastern Takaful Catalog:** Mapped all 7 core GETB plans - i-Great Evo (`0738`), i-Great Inspirasi (`0754`), i-Great Nova (`0758`), i-Great Mega Plus (`0764`), i-Great Yaqeen (`4001`), i-Great Majestik (`4004`), and i-Great Chinta (`4005`) - with entry ages, payment terms, and product types.
+- **Complete Internal `J`/`A` Rider Codes:** Added 25+ internal Great Eastern rider codes and 6 new rider definitions (including Shield Step Up 150, CI Unit-Deducting, Contributor Plus, Provider Assist, Contributor Assist, and Protection Booster) along with rider dependency and replacement rules.
+
+*Under the Hood:* Every plan and rider entry is checked automatically by a local schema validator on startup so typos or malformed rules can never sneak into the catalog.
 
 ---
 
-## Patch v4.3.0-beta.4 (2026-12-27) - "UI/PDF Boundary Fixes & 5 Evidence-Backed Storyboard Concepts"
+## Patch v4.3.0-beta.4 (2026-12-27) - "5 Malaysian Storyboard Journeys & Crisp Print Parity"
 
 ### New & Improved
-- **Expanded Storyboard to 5 Malaysian Concepts (Step 0 -> Live Frame 2 Math):**
-  - **1. My Family's Bills** (`RM3k / RM5k / RM8k/mo` - 5-year household runway).
-  - **2. My Hospital Savings** (`RM50k / RM85k / RM150k` - private hospital invoice).
-  - **3. Recovery & Care Costs (Critical Illness Lifestyle)** (`RM60k / RM120k / RM220k`): Based on Malaysian post-stroke & cancer out-of-pocket studies (Galen Centre / NIH Malaysia) covering Caregivers & Spouse Lost Wages, Wheelchairs & Home Beds, Home Ramps & Grab Bars, Private Physio, and Outpatient Travel that medical cards do not pay.
-  - **4. My Family's Debts (Debt Shield)** (`RM250k / RM450k / RM800k`): Household Debt Ledger showing % cleared on Day 1 and any **Surplus Left for Family**.
-  - **5. Future Wealth & Legacy** (`RM100k / RM250k / RM500k`): Compares **Years to Save Manually** vs **Day-1 Estate Value** + highest-year Projected Cash Value (explicitly marked Non-Guaranteed).
-- **5 New Auto-Detected Bill Icons:** Added offline inline SVGs for `wheelchair`, `caregiver`, `rehab`, `education`, and `retirement`.
+- **5 Evidence-Backed Storyboard Concepts:** Expanded the Storyboard picker from 3 to 5 everyday Malaysian journeys with live receipt math:
+  - **1. My Family's Bills** (`RM3k / RM5k / RM8k/mo` over a 5-year household runway).
+  - **2. My Hospital Savings** (`RM50k / RM85k / RM150k` private hospital invoice).
+  - **3. Recovery & Care Costs** (`RM60k / RM120k / RM220k` covering caregivers, mobility gear, home safety mods, private physio, and travel that medical cards skip).
+  - **4. My Family's Debts** (`RM250k / RM450k / RM800k` household debt ledger showing % cleared on Day 1 and any surplus left for family).
+  - **5. Future Wealth & Legacy** (`RM100k / RM250k / RM500k` comparing years to save manually against Day-1 estate value plus Non-Guaranteed projected cash value).
+- **5 New Auto-Detected Bill Icons:** Typing custom items like wheelchair, caregiver, rehab, education, or retirement now lights up matching hand-crafted icons automatically.
 
 ### Fixed
-- **`JPOS BETA` Top-Left Pill Badge:** Auto-width single-line pill so text no longer wraps tightly inside a circle.
-- **`PLAN DIFFERENCE` Floating Card Overflow:** Stacked monthly & daily delta inside `.fdc-pill` and locked `overflow: hidden; box-sizing: border-box;` so wide amounts like `+RM315.85/mo` never poke past the right border.
-- **Spouse Summary PDF Print Mismatch:** Scoped mobile stacking rules strictly to `@media screen and (max-width: 780px)` and locked A4 3-column / 2-column grid parity inside `@media print` so printed PDF matches the on-screen preview 1-for-1 on a single page.
-- **Spouse Summary & Cash Value Copy Polish:** Cleaned `"lock If Diagnosed CI (RM350,000)"` -> `"lock RM350,000 Critical Illness protection"`, and stopped `"Regular Monthly"` from prefixing Cash Value card titles.
+- **Spouse PDF Print Parity:** Fixed a layout mismatch where printed 1-Page Spouse PDFs stacked columns like a phone screen instead of matching the clean 2- and 3-column desktop preview.
+- **Tidy Badges & Cleaner Copy:** Fixed the `JPOS BETA` top-left badge wrapping awkwardly, stopped wide monthly deltas like `+RM315.85/mo` from poking past the `PLAN DIFFERENCE` card border, and polished awkward CI and Cash Value labels.
+
+*Under the Hood:* Scoped mobile column stacking strictly to small screens so print mode always preserves exact A4 grid geometry.
 
 ---
 
-## Patch v4.3.0-beta.3 (2026-12-27) - "Floating Green/Red Diffs, 10-Objection Checklist & Dual-Coding Icons"
+## Patch v4.3.0-beta.3 (2026-12-27) - "Green/Red Plan Diffs & 10-Question Spouse Bank"
 
 ### New & Improved
-- **Floating Semantic Diff Card (`Diffs Only`):** Turning on `Diffs Only` on the Matrix (in both Live Preview and Present Mode) now opens a compact **Plan Difference** floating card showing `From -> To` with customer-perspective **Green / Red polarity**:
-  - Lower price / savings = **Green**; higher price / cost = **Red**.
-  - Higher coverage / added benefit = **Green**; lower coverage / removed benefit = **Red**.
-  - Includes 1-tap `From` / `To` plan selectors and a swap button (`⇄`) while dimming identical rows on the Matrix.
-- **10-Question Malaysian Objection Bank + Multi-Select Checklist Dropdown:** Expanded Spouse Summary objections from 6 to 10 (adding *Existing Plan*, *Claim Process*, *Cancel Early / 15-day Free-Look*, and *Shariah Compliance* for Takaful / *BNM & PIDM Regulation* for Conventional) inside a clean multi-select checklist dropdown (`Questions (N selected)`) with inline removable active tags. Supports **1 to 4** questions smoothly with adaptive 1 / 2 / 3 / 2x2 grid layouts.
-- **Dual-Coding Inline SVG Icons:** Added crisp, offline SVG icons to every protection card on both **Life Brief** and **Spouse Summary**, plus warm partner-greeting and Q&A icons to boost visual memory recall on WhatsApp PNG and 1-Page PDF exports.
+- **Customer-First `PLAN DIFFERENCE` Card:** Switching on `Diffs Only` opens a compact floating card comparing any two plans (`From -> To`) using intuitive **Green = better for the client** / **Red = higher cost or less cover** badges, complete with a 1-tap swap button (`⇄`).
+- **10-Question Malaysian Objection Bank:** Expanded `Spouse Page` Q&As from 6 to 10 (adding Existing Plan, Claim Process, 15-Day Free-Look / Cancel Early, and Shariah Compliance / BNM & PIDM Regulation) inside a tidy multi-select checklist (`Questions (N selected)`). Pick 1 to 4 questions and the layout adapts smoothly.
+- **Dual-Coding Visual Icons:** Added crisp offline icons to every protection card on `Brief` and `Spouse Page`, making WhatsApp PNG and 1-Page PDF summaries far easier for busy spouses to scan.
 
-### Changed
-- **Button Color Hygiene:** Removed gold styling from `Spouse Page` / `Spouse` view switches so gold stays strictly reserved for **Export** actions (`Word`, `WhatsApp PNG`, `1-Page PDF`).
-- **Context-Aware `Diffs Only`:** Automatically hides `Diffs Only` whenever you leave the `Matrix` view (hidden on `Life Brief`, `Story`, `Spouse`, and single-option quotes).
+### Quality of Life
+- **Cleaner Button Colors & Smart Visibility:** Reserved gold buttons strictly for exports (`Word`, `WhatsApp PNG`, `1-Page PDF`) and automatically hid `Diffs Only` whenever you leave the `Matrix` tab or only have one option loaded.
+
+*Under the Hood:* Every icon is drawn with lightweight inline vector strokes so exports stay razor-sharp at any zoom level with zero external image requests.
 
 ---
 
-## Patch v4.3.0-beta.2 (2026-12-27) - "Full-Page Spouse Summary & Mock-Up Bill Storyboard"
+## Patch v4.3.0-beta.2 (2026-12-27) - "Interactive Mock-Up Bill & Full-Page Spouse Summary"
 
 ### New & Improved
-- **Interactive Mock-Up Bill Storyboard (Frame 2):** Replaced abstract comparison cards with a crisp Malaysian mock-up bill/invoice receipt featuring **1-tap lifestyle presets** (`RM3k / RM5k / RM8k/mo`, `RM50k / RM85k / RM150k`, `RM4k / RM6k / RM10k/mo`), **custom bill typing with live auto-detected SVG icons** (home, car, food, kids, parents, utilities, surgery, medicine, hospital, salary, loan, receipt), and **live side-by-side calculation cards** (*Covered* vs *Shortfall* + where the gap comes from) that update instantly when switching Option A / B / C.
-- **Full-Page Spouse Summary (Written Directly to the Partner):** Promoted Spouse Sheet out of a pop-up modal into its own clean **4th full page** (`Matrix | Brief | Story | Spouse`) in both Live Preview and Present Mode, addressed warmly *to the spouse* so it captures the final 20% of the family decision naturally.
-
-### Changed
-- **Zero Internal/Sales Labels Exposed:** Replaced all meta headings with natural prospect-facing language (`"BLUF LIFE BRIEF"` -> `"AT A GLANCE"`, `"THE QUIET REFRAME"` -> `"WHAT THIS COSTS PER DAY"`, `"SPOUSE LEAVE-BEHIND"` -> `"SUMMARY TO SHARE AT HOME"`, `"TWO DIFFERENT TOMORROWS"` -> `"WHEN THE BILL ARRIVES"`).
-- **Clearer Life Brief Flow:** Added a natural 1-line framing sentence and subtle numbered section cues (`1. WHAT THIS COVERS` -> `2. QUICK FAMILY PRIORITY CHECK`) so prospects and agents immediately know how to walk through it together.
+- **Interactive Mock-Up Bill Storyboard:** Replaced static comparison boxes with a live Malaysian mock-up bill receipt featuring 1-tap presets, custom line-item typing with auto-detected icons, and instant side-by-side **Covered vs. Shortfall** math that updates as you flip between plans.
+- **Dedicated `Spouse Page` Tab:** Promoted the Spouse Summary out of a cramped pop-up into its own full page (`Matrix | Brief | Story | Spouse`) written warmly directly to the partner at home.
+- **Plain Human Headings Everywhere:** Stripped out internal sales acronyms in favor of warm, natural headings (`AT A GLANCE`, `WHAT THIS COSTS PER DAY`, `SUMMARY TO SHARE AT HOME`, `WHEN THE BILL ARRIVES`) and added clear numbered cues inside `Brief`.
 
 ### Fixed
-- **Hidden `Balancer` Rider on `i-Great Mega Plus`:** Filtered out the internal `Balancer` funding rider from comparison matrices and spotlight delta chips automatically.
+- **Hidden Internal `Balancer` Rider:** Automatically filtered out the internal `Balancer` funding rider on i-Great Mega Plus from comparison tables and delta chips so clients only see real benefits.
+
+*Under the Hood:* Custom receipt items stay preserved per scenario even when you switch between Option A, B, and C mid-conversation.
 
 ---
 
-## Patch v4.3.0-beta.1 (2026-12-27) - "Upstream v4.2.1 Sync + Unified Clarity & Visual Diff"
+## Patch v4.3.0-beta.1 (2026-12-27) - "Beta Launch: Clarity Suite & Present Mode Upgrade"
 
 ### New & Improved
-- **Full Upstream Sync (`jpos-studio` v4.2.1, `3127d4a`):** Brought all 6 office releases (`v4.1.2` through `v4.2.1`) into `jpos-studio-beta`: universal MPOS parser, `product-catalog.json`, PDF parsing progress bar, Force Refresh / iPad PWA stale-CSS self-heal, full EN/BM editor sync, Word export fixes, 2-date WhatsApp close builder, and safe-area padding.
-- **Unified Live Preview + Present Mode Clarity Controller (`src/clarity-controller.ts`):** Tap-to-Spotlight Floating Card, `Diffs Only` row dimming, **Life Brief**, and **1-Page Spouse Decision Sheet** share one controller and behave identically in both Live Preview and Present Mode (Quick Edit stays 100% protected).
-- **Low-Text Floating Spotlight Card:** Tapping any column shows `Est. RMX.XX/day`, a 1-tap `vs [Option]` baseline switcher, and up to 4 short numeric delta chips with strict **Cost vs Benefit** row classification (`Total Contribution` / `Balancer` are never mislabeled as benefit gains or "smaller cushion").
-- **`Diffs Only` Matrix Toggle:** Dims identical rows to 28% opacity in both Live Preview and Present Mode so changing figures pop immediately.
-- **Visible Sun / Moon Theme Toggle:** Direct icon button in the top bar.
-
-### Changed
-- **BLUF + SBAR Life Brief:** Shows ONLY the top 3 actual strengths of the quoted plan (zero "Not Included" filler cards) plus a compact 1-row 3-step Priority Check adapting across all Takaful and Life concepts.
-- **Airy 4-Block 1-Page Spouse Decision Sheet (WhatsApp PNG + 1-Page PDF):** Compressed to 4 clean blocks: (1) BLUF Header + `RM/day`, (2) Top 3 Actual Plan Strengths, (3) 2 tailored spouse Q&As (1-tap swap from 6-objection bank), and (4) 1 clear Next Step + honest compliance footer.
+- **Synced All Official v4.2.1 Upgrades:** Brought the complete official parser, product catalog, PDF progress bar, iPad PWA self-heal, full EN/BM editor sync, Word export fixes, and 2-date WhatsApp close builder into the new Beta workspace.
+- **Unified Live Preview & Present Mode:** Tap-to-Spotlight daily cost cards, `Diffs Only` row dimming (28% opacity on identical rows), `Brief`, and `Spouse Page` now work identically in both Live Preview and fullscreen Present Mode without ever getting in the way of Quick Edit.
+- **Low-Text Spotlight Card:** Tapping any column shows `Est. RMX.XX/day`, a 1-tap `vs` baseline switcher, and up to 4 crisp numeric delta chips that never confuse higher contributions with benefit gains.
+- **Focused `Brief` & 4-Block `Spouse Page`:** Highlights only the top 3 real strengths of the quoted plan (no empty "Not Included" filler cards) plus a quick 3-step Priority Check and a clean 1-page shareable Spouse Sheet.
+- **Direct Sun / Moon Theme Toggle:** Added a one-tap theme button right in the top bar.
 
 ### Fixed
-- **Waiver vs Critical Illness Extraction Bug:** `Waiver of Contribution (CI / TPD) = Included` is never misread as a CI lump-sum payout. `i-Great Mega Plus` now surfaces Hibah Death/TPD, Accidental Death up to 300%, and Year 20 Cash Value + Waiver.
-- **Present Mode HUD & Bottom Cut-Off:** Locked `.present-hud` to a single non-wrapping row and added proper bottom clearance in `#present-stage`, `#present-brief-host`, and `fitScale` so nothing overlaps the footer, 6-pillar strip, or action buttons.
-- **Storyboard Teal Bridge Highlight:** Distinct Icon Legacy Teal (`#00A9B5`) row highlight with crisp dark-teal `#073640` white-text label cells and top-right bridge banner (never covering the logo).
+- **Waiver Never Misread as Critical Illness Cash:** Fixed a bug where `Waiver of Contribution = Included` could be mistaken for a CI lump-sum payout; i-Great Mega Plus now accurately highlights Hibah Death/TPD, Accidental Death up to 300%, and Year-20 Cash Value + Waiver.
+- **No More Cut-Off Footers in Present Mode:** Locked the bottom Present Mode toolbar to one clean row with proper bottom clearance so footers and action buttons never overlap.
+- **Clearer Storyboard Table Highlight:** Highlighted bridged matrix rows in crisp Icon Legacy Teal without covering the letterhead logo.
+
+*Under the Hood:* Built a single shared presentation controller so Live Preview and Present Mode stay 100% in sync from one source of truth.
 
 ---
 

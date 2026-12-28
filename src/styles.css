@@ -5367,6 +5367,38 @@ td.is-rec-col { background: var(--th-row-tint); }
   font-size: 11px;
   color: #64748B;
 }
+.chart-mode-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.chart-mode-pill {
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #1E293B;
+  border-radius: 999px;
+  min-height: 38px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chart-mode-pill.is-active {
+  background: #0E7C66;
+  border-color: #0E7C66;
+  color: #FFFFFF;
+}
+.chart-takeaway-headline {
+  margin: 3px 0 0;
+  font-size: 15.5px;
+  line-height: 1.35;
+  font-weight: 800;
+  color: #0B2239;
+}
+.chart-leverage-readout .timeline-metric-val {
+  font-size: 14px;
+}
 
 @media screen and (max-width: 720px) {
   .timeline-readout {
@@ -5376,7 +5408,8 @@ td.is-rec-col { background: var(--th-row-tint); }
 
 @media print {
   .timeline-scrubber-wrap,
-  .timeline-head-controls {
+  .timeline-head-controls,
+  .chart-mode-pills {
     display: none !important;
   }
   .timeline-chart-card {

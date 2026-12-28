@@ -1,5 +1,14 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v5.0.0-alpha.4 (2026-12-29) - "[PRO-TRIAL] Smart 3-Mode Decision Charts"
+
+### New & Improved
+- **[PRO-TRIAL] Smart 3-Mode Chart Math & Auto-Detection (`src/chart-modes.ts`):** Added pure `Decimal`-powered chart builders and `detectBestChartMode()` so each plan automatically opens in its most persuasive visual mode: `Medical Inflation` for Evo Signature / Evolusi / Shield medical plans, `Cash Value` for Majestik / Nova / Mega Plus plans with cash value projections, and `Day-1 Leverage` for Hibah / CI / Debt plans like Chinta, Yaqeen, and Inspirasi.
+- **[PRO-TRIAL] 3-Mode Decision Chart Upgrade (`src/timeline-chart.ts` & `src/styles.css`):** Registered tree-shaken `BarController` / `BarElement` alongside existing line components, added 38px+ touch-friendly mode switcher pills (`Medical Inflation`, `Day-1 Leverage`, `Cash Value`), Storytelling-with-Data action headlines in EN and BM, illustrative 12%/yr medical inflation curve vs. RM100k company card, horizontal Day-1 leverage bar chart, and guaranteed `chart.destroy()` cleanup on every mode or option switch.
+- **[PRO-TRIAL] Universal Life Brief Chart Slot (`src/decision-brief-ui.ts`):** Enabled the Decision Chart mount slot whenever any option is loaded so medical-only and 0-cash-value protection plans also render their optimal chart automatically.
+
+---
+
 ## Patch v5.0.0-alpha.3 (2026-12-29) - "Realistic Malaysian Storyboard Benchmarks & Core/Pro Boundary"
 
 ### Improved

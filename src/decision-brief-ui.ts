@@ -416,7 +416,7 @@ export function renderLifeBriefView(
   const brief = buildDecisionBrief(state, heroIdx);
   const isBm = brief.lang === "bm";
   const hasMultiple = visible.options.length >= 2;
-  const hasTimelineData = visible.options.some((o) => (o.all_cash_values?.length ?? 0) > 0);
+  const hasTimelineData = visible.options.length > 0;
 
   host.innerHTML = `<div class="lb-shell ${callbacks.compactMode ? "is-compact" : ""}">
     <div class="lb-top-bar">

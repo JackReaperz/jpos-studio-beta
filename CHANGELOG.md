@@ -1,5 +1,14 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v5.0.0-alpha.3 (2026-12-29) - "Realistic Malaysian Storyboard Benchmarks & Core/Pro Boundary"
+
+### Improved
+- **[PRO-TRIAL] Realistic Malaysian Storyboard Presets (`src/storyboard-model.ts`):** Rebalanced all 3 Critical Illness recovery presets (`RM60k`, `RM120k`, `RM220k`) so bed/wheelchair gear stays under RM10k while lost income, private rehab (RM150-RM280/session), and caregiver costs carry realistic Malaysian weights. Updated `family_bills` preset labels to EPF Belanjawanku Klang Valley life stages (`Single w/ Car · RM3k/mo`, `Married Couple · RM5k/mo`, `Family (2 Kids) · RM8k/mo`).
+- **[PRO-TRIAL] Live Benchmark Citations (`src/storyboard-player.ts`):** Added subtle `sourceNote` captions right below the Storyboard Frame 2 receipt for Family Bills (EPF Belanjawanku), CI Recovery (Malaysian private rehab), Hospital Savings (15%-16% medical inflation & RM100k+/yr targeted cancer care), and Wealth & Legacy (EPF 2026-2028 Basic & Adequate Savings benchmarks).
+- **[CORE] Official Core vs. Pro Release Boundary (`docs/RELEASE_BOUNDARY.md`):** Documented the exact file boundary between `[CORE]` modules safe to backport into Official Free `jpos-studio` and `[PRO-TRIAL]` presentation/share modules, along with a 3-step cherry-pick checklist.
+
+---
+
 ## Patch v5.0.0-alpha.2 (2026-12-28) - "Red-Team Security, Trust & iPad Polish Pass"
 
 ### Fixed

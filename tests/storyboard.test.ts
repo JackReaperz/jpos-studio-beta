@@ -139,4 +139,50 @@ test("renderEmotionalStepHtml renders 5-card picker on step 0 and wealth cash va
   });
   assert.match(frame2, /sb-cv-note/);
   assert.match(frame2, /Non-Guaranteed/i);
+  assert.match(frame2, /sb-source-note/);
+});
+
+test("income_recovery presets sum exactly to RM60k/RM120k/RM220k with realistic Malaysia equipment caps", () => {
+  for (const lang of ["en", "bm"] as const) {
+    const presets = getBillPresets("income_recovery", lang);
+    assert.equal(presets.length, 3);
+    const expectedTotals = [60000, 120000, 220000];
+    presets.forEach((preset, idx) => {
+      const total = preset.items.reduce((sum, item) => sum + item.amountMyr, 0);
+      assert.equal(total, expectedTotals[idx], `${preset.id} (${lang}) should sum to ${expectedTotals[idx]}`);
+      assert.ok(preset.sourceNote && preset.sourceNote.length > 0, `${preset.id} (${lang}) should include sourceNote`);
+      for (const item of preset.items) {
+        if (/bed|katil|wheelchair|kerusi\s*roda/i.test(item.label)) {
+          assert.ok(
+            item.amountMyr <= 10000,
+            `${preset.id} (${lang}) equipment item "${item.label}" (${item.amountMyr}) must not exceed RM10,000`,
+          );
+        }
+      }
+    });
+  }
+});
+
+test("family_bills presets include EPF Belanjawanku sourceNote in EN and BM and zero em dashes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const enFam = getBillPresets("family_bills", "en");
+  const bmFam = getBillPresets("family_bills", "bm");
+
+  assert.equal(enFam.length, 3);
+  assert.equal(bmFam.length, 3);
+  assert.deepEqual(
+    enFam.map((p) => p.items.reduce((s, x) => s + x.amountMyr, 0)),
+    [3000, 5000, 8000],
+  );
+  enFam.forEach((p) => {
+    assert.match(p.sourceNote || "", /EPF Belanjawanku/i);
+  });
+  bmFam.forEach((p) => {
+    assert.match(p.sourceNote || "", /Belanjawanku KWSP/i);
+  });
+
+  const modelSrc = readFileSync(new URL("../src/storyboard-model.ts", import.meta.url), "utf8");
+  const boundaryDoc = readFileSync(new URL("../docs/RELEASE_BOUNDARY.md", import.meta.url), "utf8");
+  assert.ok(!modelSrc.includes("\u2014"), "src/storyboard-model.ts must contain zero em dashes");
+  assert.ok(!boundaryDoc.includes("\u2014"), "docs/RELEASE_BOUNDARY.md must contain zero em dashes");
 });

@@ -24,6 +24,7 @@ function renderBillFrameHtml(
   const visible = visibleProposal(state);
   const heroOpt = visible.options[data.heroIndex] || visible.options[0];
   const presets = getBillPresets(data.activePriority, data.lang);
+  const activePreset = presets.find((p) => p.id === activePresetId);
   const impact = computeBillImpact(data.activePriority, billItems, heroOpt, visible, data.heroIndex);
 
   const billHeading =
@@ -133,6 +134,11 @@ function renderBillFrameHtml(
           <input type="number" id="sb-custom-amt" min="0" step="50" placeholder="RM" />
           <button type="button" id="sb-custom-add-btn" class="sb-add-btn">+</button>
         </div>
+        ${
+          activePreset?.sourceNote
+            ? `<p class="sb-source-note" style="margin:8px 2px 0;font-size:11px;line-height:1.45;color:#64748b;">${esc(activePreset.sourceNote)}</p>`
+            : ""
+        }
       </section>
 
       <!-- RIGHT: Side-by-Side Calculation Cards -->

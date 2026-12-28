@@ -42,6 +42,7 @@ export interface BillPreset {
   id: string;
   label: string;
   items: BillLineItem[];
+  sourceNote?: string;
 }
 
 export interface BillImpactSummary {
@@ -169,10 +170,14 @@ export function renderBillIconSvg(kind: BillIconKind): string {
 export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPreset[] {
   const isBm = lang === "bm";
   if (priority === "hospital_savings") {
+    const hospitalNote = isBm
+      ? "Rujukan: Inflasi perubatan Malaysia 15%-16% setahun & anggaran rawatan kanser sasaran swasta RM100k+/thn."
+      : "Ref: Malaysia 15%-16% annual medical inflation & RM100k+/yr private targeted cancer care estimates.";
     return [
       {
         id: "hosp-50k",
         label: "RM50k",
+        sourceNote: hospitalNote,
         items: [
           { id: "h1", label: isBm ? "Pembedahan & Pakar" : "Surgery & Specialist", amountMyr: 25000 },
           { id: "h2", label: isBm ? "Wad Swasta" : "Private Ward", amountMyr: 12000 },
@@ -183,6 +188,7 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
       {
         id: "hosp-85k",
         label: "RM85k",
+        sourceNote: hospitalNote,
         items: [
           { id: "h1", label: isBm ? "Pembedahan & Pakar" : "Surgery & Specialist", amountMyr: 42000 },
           { id: "h2", label: isBm ? "Wad Swasta & ICU" : "Private Ward & ICU", amountMyr: 18000 },
@@ -193,6 +199,7 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
       {
         id: "hosp-150k",
         label: "RM150k",
+        sourceNote: hospitalNote,
         items: [
           { id: "h1", label: isBm ? "Pembedahan Pakar Utama" : "Major Surgery & Specialist", amountMyr: 72000 },
           { id: "h2", label: isBm ? "ICU & Wad Swasta" : "ICU & Private Ward", amountMyr: 36000 },
@@ -203,40 +210,46 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
     ];
   }
 
-  // Critical Illness Lifestyle & Care Recovery (based on Malaysian post-stroke / cancer out-of-pocket studies)
+  // Critical Illness Lifestyle & Care Recovery (based on Malaysian post-stroke / cancer out-of-pocket benchmarks)
   if (priority === "income_recovery") {
+    const ciNote = isBm
+      ? "Rujukan: Kos rehab swasta Malaysia (RM150-RM280/sesi) & penjagaan luar wad."
+      : "Ref: Malaysia private stroke/cancer rehab (RM150-RM280/session) & out-of-pocket care estimates.";
     return [
       {
         id: "ci-60k",
         label: "RM60k",
+        sourceNote: ciNote,
         items: [
-          { id: "c1", label: isBm ? "Penjaga / Gaji Pasangan" : "Caregiver / Spouse Time Off", amountMyr: 22000 },
-          { id: "c2", label: isBm ? "Kerusi Roda & Katil Rumah" : "Wheelchair & Home Bed", amountMyr: 12000 },
-          { id: "c3", label: isBm ? "Ubah Suai Bilik Air & Ramp" : "Home Ramp & Grab Bars", amountMyr: 9000 },
-          { id: "c4", label: isBm ? "Fisioterapi & Nutrisi Khas" : "Private Physio & Nutrition", amountMyr: 11000 },
-          { id: "c5", label: isBm ? "Pengangkutan & Susulan" : "Hospital Travel & Misc", amountMyr: 6000 },
+          { id: "c1", label: isBm ? "Gaji Terjejas / Cuti Pasangan" : "Lost Income / Spouse Time Off", amountMyr: 28000 },
+          { id: "c2", label: isBm ? "Fisioterapi & Rehab Swasta" : "Private Rehab & Physio", amountMyr: 14000 },
+          { id: "c3", label: isBm ? "Penjaga Sambilan & Nutrisi Khas" : "Part-Time Caregiver & Nutrition", amountMyr: 10000 },
+          { id: "c4", label: isBm ? "Katil Hospital & Kerusi Roda" : "Home Hospital Bed & Wheelchair", amountMyr: 4500 },
+          { id: "c5", label: isBm ? "Palang Keselamatan & Pengangkutan" : "Bathroom Grab Bars & Travel", amountMyr: 3500 },
         ],
       },
       {
         id: "ci-120k",
         label: "RM120k",
+        sourceNote: ciNote,
         items: [
-          { id: "c1", label: isBm ? "Penjaga / Gaji Pasangan" : "Caregiver & Lost Spouse Wages", amountMyr: 42000 },
-          { id: "c2", label: isBm ? "Kerusi Roda, Katil & Alatan" : "Wheelchair, Home Bed & Nursing Gear", amountMyr: 24000 },
-          { id: "c3", label: isBm ? "Ramp & Ubah Suai Rumah" : "Home Ramp & Bathroom Safety Mods", amountMyr: 18000 },
-          { id: "c4", label: isBm ? "Fisioterapi & Susu Khas" : "Private Physio & Special Nutrition", amountMyr: 22000 },
-          { id: "c5", label: isBm ? "Pengangkutan & Susulan" : "Outpatient Travel & Follow-Up", amountMyr: 14000 },
+          { id: "c1", label: isBm ? "Hilang Pendapatan & Cuti Pasangan" : "Lost Income & Spouse Unpaid Leave", amountMyr: 58000 },
+          { id: "c2", label: isBm ? "Rehab Swasta & Terapi Susulan" : "Private Rehab & Follow-Up Therapy", amountMyr: 26000 },
+          { id: "c3", label: isBm ? "Penjaga & Susu / Nutrisi Khas" : "Caregiver & Special Nutrition", amountMyr: 22000 },
+          { id: "c4", label: isBm ? "Katil Bermotor, Kerusi Roda & Alatan" : "Motorized Bed, Wheelchair & Gear", amountMyr: 6500 },
+          { id: "c5", label: isBm ? "Ubah Suai Keselamatan & Ulang-Alik" : "Home Safety Mods & Hospital Travel", amountMyr: 7500 },
         ],
       },
       {
         id: "ci-220k",
         label: "RM220k",
+        sourceNote: ciNote,
         items: [
-          { id: "c1", label: isBm ? "Penjaga Sepenuh Masa (2 Thn)" : "Full-Time Caregiver (2 Yrs)", amountMyr: 78000 },
-          { id: "c2", label: isBm ? "Alatan Pemulihan & Katil" : "Motorized Bed & Mobility Gear", amountMyr: 42000 },
-          { id: "c3", label: isBm ? "Ubah Suai Rumah Menyeluruh" : "Full Home Accessibility Mods", amountMyr: 32000 },
-          { id: "c4", label: isBm ? "Rehab & Suplemen Khas" : "Private Rehab & Supplements", amountMyr: 44000 },
-          { id: "c5", label: isBm ? "Logistik & Ulang-Alik" : "Specialist Travel & Logistics", amountMyr: 24000 },
+          { id: "c1", label: isBm ? "Penampan Pendapatan & Pasangan (2 Thn)" : "2-Year Income & Spouse Wage Buffer", amountMyr: 105000 },
+          { id: "c2", label: isBm ? "Penjaga Sepenuh Masa (2 Thn)" : "Full-Time Caregiver (2 Yrs)", amountMyr: 54000 },
+          { id: "c3", label: isBm ? "Rehab Swasta & Suplemen Berterusan" : "Ongoing Private Rehab & Supplements", amountMyr: 38000 },
+          { id: "c4", label: isBm ? "Katil Hospital & Alatan Mobiliti" : "Mobility Gear & Home Hospital Bed", amountMyr: 9000 },
+          { id: "c5", label: isBm ? "Ubah Suai Rumah & Logistik Pakar" : "Home Accessibility & Specialist Travel", amountMyr: 14000 },
         ],
       },
     ];
@@ -279,10 +292,14 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
 
   // Wealth & Legacy Building
   if (priority === "wealth_legacy") {
+    const wealthNote = isBm
+      ? "Rujukan: Simpanan Asas KWSP 2026-2028 (RM290k-RM390k) & penanda aras Simpanan Mencukupi (RM650k pada umur 60)."
+      : "Ref: EPF 2026-2028 Basic Savings (RM290k-RM390k) & Adequate Savings benchmark (RM650k at age 60).";
     return [
       {
         id: "wl-100k",
         label: "RM100k",
+        sourceNote: wealthNote,
         items: [
           { id: "w1", label: isBm ? "Dana Pendidikan Anak" : "Child Education Fund", amountMyr: 50000 },
           { id: "w2", label: isBm ? "Simpanan Kecemasan" : "Emergency Reserve", amountMyr: 30000 },
@@ -292,6 +309,7 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
       {
         id: "wl-250k",
         label: "RM250k",
+        sourceNote: wealthNote,
         items: [
           { id: "w1", label: isBm ? "Dana Pendidikan Anak" : "Child Education Fund", amountMyr: 100000 },
           { id: "w2", label: isBm ? "Kusyen Persaraan" : "Retirement Cushion", amountMyr: 90000 },
@@ -301,6 +319,7 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
       {
         id: "wl-500k",
         label: "RM500k",
+        sourceNote: wealthNote,
         items: [
           { id: "w1", label: isBm ? "Dana Pendidikan Anak" : "Child Education Fund", amountMyr: 180000 },
           { id: "w2", label: isBm ? "Kusyen Persaraan" : "Retirement Cushion", amountMyr: 170000 },
@@ -310,11 +329,15 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
     ];
   }
 
-  // family_bills (default household monthly bills)
+  // family_bills (default household monthly bills aligned to EPF Belanjawanku Klang Valley)
+  const familyNote = isBm
+    ? "Rujukan: Panduan Belanjawanku KWSP Lembah Klang (Bujang RM2,800 · Pasangan RM4,970 · 2 Anak RM7,440)."
+    : "Ref: EPF Belanjawanku Klang Valley guide (Single w/ Car RM2,800 · Couple RM4,970 · 2 Kids RM7,440).";
   return [
     {
       id: "fam-3k",
-      label: isBm ? "RM3k/bln" : "RM3k/mo",
+      label: isBm ? "Bujang (Kereta) · RM3k/bln" : "Single w/ Car · RM3k/mo",
+      sourceNote: familyNote,
       items: [
         { id: "f1", label: isBm ? "Rumah / Sewa" : "Housing / Rent", amountMyr: 1200 },
         { id: "f2", label: isBm ? "Dapur & Makan" : "Groceries & Meals", amountMyr: 750 },
@@ -325,7 +348,8 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
     },
     {
       id: "fam-5k",
-      label: isBm ? "RM5k/bln" : "RM5k/mo",
+      label: isBm ? "Pasangan Berkahwin · RM5k/bln" : "Married Couple · RM5k/mo",
+      sourceNote: familyNote,
       items: [
         { id: "f1", label: isBm ? "Rumah / Sewa" : "Housing / Rent", amountMyr: 2000 },
         { id: "f2", label: isBm ? "Dapur & Makan" : "Groceries & Meals", amountMyr: 1100 },
@@ -336,7 +360,8 @@ export function getBillPresets(priority: StoryPriorityId, lang: DocLang): BillPr
     },
     {
       id: "fam-8k",
-      label: isBm ? "RM8k/bln" : "RM8k/mo",
+      label: isBm ? "Keluarga (2 Anak) · RM8k/bln" : "Family (2 Kids) · RM8k/mo",
+      sourceNote: familyNote,
       items: [
         { id: "f1", label: isBm ? "Pinjaman Rumah" : "Home Mortgage", amountMyr: 3000 },
         { id: "f2", label: isBm ? "Dapur & Makan" : "Groceries & Meals", amountMyr: 1800 },

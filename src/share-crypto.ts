@@ -31,6 +31,14 @@ function scrubString(val: unknown): string {
   return redactNric(String(val ?? ""));
 }
 
+function scrubFreeText(val: unknown): string {
+  return redactNric(String(val ?? ""))
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[REDACTED-EMAIL]")
+    .replace(/(?:\+?60|0)1\d[\s-]?\d{3,4}[\s-]?\d{3,4}/g, "[REDACTED-PHONE]")
+    .replace(/(?:\+?60|0)[2-9]\d?[\s-]?\d{3,4}[\s-]?\d{3,4}/g, "[REDACTED-PHONE]")
+    .replace(/\b(?:pol(?:icy)?|cert(?:ificate)?|proposal|ref(?:erence)?)[\s#:.-]*[A-Z0-9-]{6,}\b/gi, "[REDACTED-ID]");
+}
+
 function scrubDeep<T>(value: T): T {
   if (typeof value === "string") return scrubString(value) as T;
   if (Array.isArray(value)) return value.map((item) => scrubDeep(item)) as T;
@@ -51,7 +59,7 @@ export function sanitizeProposalForShare(state: ProposalState): ProposalState {
   const safe: ProposalState = {
     orientation: state.orientation,
     doc_lang: state.doc_lang || "en",
-    client_name: scrubString(state.client_name),
+    client_name: scrubFreeText(state.client_name),
     age: state.age,
     gender: scrubString(state.gender),
     smoker: scrubString(state.smoker),
@@ -70,8 +78,8 @@ export function sanitizeProposalForShare(state: ProposalState): ProposalState {
     ...(state.advisor_name ? { advisor_name: scrubString(state.advisor_name) } : {}),
     ...(state.show_prepared_by !== undefined ? { show_prepared_by: state.show_prepared_by } : {}),
     ...(state.concept_frame_key ? { concept_frame_key: state.concept_frame_key } : {}),
-    advisor_note: scrubString(state.advisor_note),
-    ...(state.advisor_note_bm ? { advisor_note_bm: scrubString(state.advisor_note_bm) } : {}),
+    advisor_note: scrubFreeText(state.advisor_note),
+    ...(state.advisor_note_bm ? { advisor_note_bm: scrubFreeText(state.advisor_note_bm) } : {}),
     campaign_banner: scrubString(state.campaign_banner),
     campaign_banner_bm: scrubString(state.campaign_banner_bm),
     ...(state.show_branding !== undefined ? { show_branding: state.show_branding } : {}),
@@ -82,7 +90,10 @@ export function sanitizeProposalForShare(state: ProposalState): ProposalState {
     ...(state.custom_il_logo ? { custom_il_logo: state.custom_il_logo } : {}),
     ...(state.show_cash_value !== undefined ? { show_cash_value: state.show_cash_value } : {}),
     ...(state.cash_value_years ? { cash_value_years: state.cash_value_years } : {}),
-    custom_fields: scrubDeep(state.custom_fields || []),
+    custom_fields: (state.custom_fields || []).map((cf) => ({
+      label: scrubFreeText(cf.label),
+      value: scrubFreeText(cf.value),
+    })),
     options: scrubDeep(state.options || []),
     matrix_rows: scrubDeep(state.matrix_rows || []),
     ...(state.cash_value_projection ? { cash_value_projection: scrubDeep(state.cash_value_projection) } : {}),

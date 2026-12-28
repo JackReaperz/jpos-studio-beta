@@ -1,5 +1,19 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v5.0.0-alpha.2 (2026-12-28) - "Red-Team Security, Trust & iPad Polish Pass"
+
+### Fixed
+- **Zero-Knowledge Share Worker Hardening (`worker/share-api.ts`):** Removed the `"*"` CORS wildcard in favor of an explicit `ALLOWED_ORIGINS` allowlist (`403` for unrecognized write origins), added optional `SHARE_WRITE_KEY` write protection, and split KV storage into `blob:<id>` (written once) and `stats:<id>` (tiny counter JSON) so anonymous pings never rewrite encrypted payloads.
+- **Expanded PDPA Scrubbing (`src/pdf-engine.ts` & `src/share-crypto.ts`):** Extended `redactNric()` to catch space-separated NRICs (`880101 14 5566`) alongside hyphenated and compact forms, and scrubbed emails, Malaysian phone numbers, and certificate/policy IDs from free-text fields before encrypting share payloads.
+- **Reason Why Copy & Honest Coverage Framing (`src/reason-why.ts`):** Fixed duplicated boolean/multi-line diff strings (`+Included (Included)`) and updated Discovery bullets to state exact coverage vs. target (`Covers RMX of your RMY protection target (RMZ gap remaining)`).
+- **Safari Memory Leak & Beacon Reliability (`src/share-client.ts` & `src/decision-brief-ui.ts`):** Exported `cleanupTimelineForHost()` to destroy Chart.js instances on every client viewer tab switch and added `pagehide` beacon support for iOS/iPad Safari.
+- **Error Catalogue & 0-Rider Parser Wiring (`src/mpos-parser.ts` & `src/import.ts`):** Wired `[JPOS-PDF-001]`, `[JPOS-PDF-002]` (scanned empty-text PDF), and `[JPOS-PDF-003]` into PDF parsing, added a Basic Plan fallback for 0-rider traditional plans (`0754` Inspirasi / `4001` Yaqeen), stripped honorifics when matching client names in batches, and allowed non-blocking Takaful vs. Conventional batch comparisons.
+
+### Improved
+- **iPad Touch Targets, Timeline Default & Spouse Print Fit (`src/styles.css`, `src/timeline-chart.ts`, `src/main.ts`):** Enforced `min-height: 38px` on iPad pill/action buttons, defaulted non-crossover timelines to Year 10/20 with an early-years surrender note, tightened 1-page Spouse PDF print spacing, and added a clean prompt if Discovery is opened on an empty workspace.
+
+---
+
 ## Patch v5.0.0-alpha.1 (2026-12-28) - "Zero-Knowledge Shareable Client Links & View Tracking"
 
 ### New & Improved

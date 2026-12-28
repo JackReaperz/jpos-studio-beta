@@ -48,6 +48,19 @@ export function buildTimelineSeries(opt: OptionItem): TimelineSeries {
   return { hasData: true, points, crossover, peakHighValue, finalTotalPaid };
 }
 
+export function pickDefaultTimelineIndex(points: TimelinePoint[], crossover: TimelineCrossover | null): number {
+  if (points.length === 0) return 0;
+  if (crossover) {
+    const idx = points.findIndex((p) => p.year === crossover.year);
+    if (idx >= 0) return idx;
+  }
+  const yr10 = points.findIndex((p) => p.year === 10);
+  if (yr10 >= 0) return yr10;
+  const yr20 = points.findIndex((p) => p.year === 20);
+  if (yr20 >= 0) return yr20;
+  return Math.floor((points.length - 1) / 2);
+}
+
 function formatAxisRm(val: number): string {
   const abs = Math.abs(val);
   if (abs >= 1_000_000) return `RM${(val / 1_000_000).toFixed(1)}m`;
@@ -116,9 +129,7 @@ export function mountTimelineChart(
       return;
     }
 
-    const defaultIdx = series.crossover
-      ? Math.max(0, series.points.findIndex((p) => p.year === series.crossover!.year))
-      : series.points.length - 1;
+    const defaultIdx = pickDefaultTimelineIndex(series.points, series.crossover);
     let activeIdx = defaultIdx;
 
     const crossoverHtml = series.crossover
@@ -179,6 +190,12 @@ export function mountTimelineChart(
         </div>
         <input type="range" class="timeline-scrubber" min="0" max="${series.points.length - 1}" value="${activeIdx}" aria-label="${isBm ? "Laras umur dan tahun polisi" : "Scrub age and policy year"}" data-tl-slider />
       </div>
+
+      <p class="timeline-trust-note">${
+        isBm
+          ? "Nota: Nilai serahan tahun awal (Tahun 1-10) lazimnya lebih rendah daripada jumlah caruman."
+          : "Note: Early years (Year 1-10) surrender value is typically lower than total paid."
+      }</p>
 
       <p class="timeline-footnote">${
         isBm

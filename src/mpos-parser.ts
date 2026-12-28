@@ -1,5 +1,6 @@
 import { combined, multiply } from "./money";
-import { openPdfWithOxide, redactNric, type PdfTextItem, type PdfDocumentReader } from "./pdf-engine";
+import { formatCatalogError } from "./error-catalog";
+import { openPdfWithOxide, PdfPasswordError, redactNric, type PdfTextItem, type PdfDocumentReader } from "./pdf-engine";
 import { defaultKeywordScanner } from "./keyword-scanner";
 import {
   getCatalogRiderById,
@@ -626,6 +627,18 @@ export function parseBenefitTable(items: PdfTextItem[], legendMap: Record<string
       basicAnnual = ann;
       paymentTermYears = effectivePayTerm;
       coverageTermYears = effectiveCovTerm;
+    } else if (
+      currentSection === "Basic Plan" &&
+      basicSumCovered === null &&
+      sumCov !== null &&
+      sumCov > 0 &&
+      !/Compassionate|Accidental/i.test(name)
+    ) {
+      name = `Basic Plan - ${planName || "Basic"} (${name})`;
+      basicSumCovered = sumCov;
+      basicAnnual = ann;
+      paymentTermYears = effectivePayTerm;
+      coverageTermYears = effectiveCovTerm;
     }
     deathLabelY = undefined;
 
@@ -1141,14 +1154,23 @@ export async function parsePdfArrayBuffer(
   filename?: string,
   password: string | null = null,
 ): Promise<ParsedQuotation> {
-  const reader = await openPdfWithOxide(arrayBuffer, password);
+  let reader: PdfDocumentReader;
+  try {
+    reader = await openPdfWithOxide(arrayBuffer, password);
+  } catch (err) {
+    if (err instanceof PdfPasswordError) throw err;
+    throw new Error(formatCatalogError("JPOS-PDF-003", filename || "file"));
+  }
   try {
     if (reader.pageCount === 0) {
-      throw new Error(`No PDF pages found in ${filename || "file"}.`);
+      throw new Error(formatCatalogError("JPOS-PDF-003", filename || "file"));
     }
 
     const page1Items = reader.readPageItems(0);
     const page2Items = reader.readPageItems(1);
+    if (page1Items.length + page2Items.length === 0) {
+      throw new Error(formatCatalogError("JPOS-PDF-002", filename || "file"));
+    }
     const page3Items = reader.readPageItems(2);
     const p1Text = page1Items.map((i) => i.text).join("\n");
     const p2Text = page2Items.map((i) => i.text).join("\n");

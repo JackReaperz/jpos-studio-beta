@@ -78,14 +78,14 @@ describe("v4.4.0-alpha.3 60-Second iPad Needs Discovery", () => {
     const en = buildReasonWhySummary(enState, 0);
     expect(en.bullets.join(" ")).toContain("RM5,000/mo");
     expect(en.bullets.join(" ")).toContain("RM670,000");
-    expect(en.bullets.join(" ")).toContain("RM600,000");
+    expect(en.bullets.join(" ")).toContain("RM420,000");
     expect(en.bullets.join(" ")).not.toContain("\u2014");
 
     const bmState: ProposalState = { ...SAMPLE_STATE, doc_lang: "bm", needs_discovery: discovery };
     const bm = buildReasonWhySummary(bmState, 0);
     expect(bm.bullets.join(" ")).toContain("RM5,000/bln");
     expect(bm.bullets.join(" ")).toContain("RM670,000");
-    expect(bm.bullets.join(" ")).toContain("RM600,000");
+    expect(bm.bullets.join(" ")).toContain("RM420,000");
     expect(bm.bullets.join(" ")).not.toContain("\u2014");
   });
 

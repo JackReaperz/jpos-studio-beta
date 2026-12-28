@@ -134,11 +134,23 @@ export function buildReasonWhySummary(state: ProposalState, heroIdx: number): Re
       const dailyExtra = dailyEstimate(annExtra > 0 ? annExtra : moExtra * 12) || "0.00";
       const topGain = diff?.rows.find((r) => r.polarity === "good" && r.kind === "benefit");
       if (topGain) {
-        bullets.push(
-          isBm
-            ? `Dengan +${fmtRm(moExtra)}/bln (RM${dailyExtra}/hari) berbanding ${peerLabel}, menambah ${topGain.deltaText} untuk ${topGain.label} (${topGain.toVal}).`
-            : `For +${fmtRm(moExtra)}/mo (RM${dailyExtra}/day) vs ${peerLabel}, adds ${topGain.deltaText} in ${topGain.label} (${topGain.toVal}).`,
-        );
+        const firstToLine = cleanLine(topGain.toVal.split("\n")[0] || "");
+        const firstDeltaLine = cleanLine(topGain.deltaText.split("\n")[0] || "");
+        const isBooleanDelta = /^(?:\+?(?:Included|Added|Ada|Termasuk)|Changed|Berbeza)$/i.test(firstDeltaLine);
+        if (isBooleanDelta) {
+          bullets.push(
+            isBm
+              ? `Dengan +${fmtRm(moExtra)}/bln (RM${dailyExtra}/hari) berbanding ${peerLabel}, menambah ${topGain.label}.`
+              : `For +${fmtRm(moExtra)}/mo (RM${dailyExtra}/day) vs ${peerLabel}, adds ${topGain.label}.`,
+          );
+        } else {
+          const detailSuffix = firstToLine && !firstDeltaLine.includes(firstToLine) ? ` (${firstToLine})` : "";
+          bullets.push(
+            isBm
+              ? `Dengan +${fmtRm(moExtra)}/bln (RM${dailyExtra}/hari) berbanding ${peerLabel}, menambah ${firstDeltaLine} untuk ${topGain.label}${detailSuffix}.`
+              : `For +${fmtRm(moExtra)}/mo (RM${dailyExtra}/day) vs ${peerLabel}, adds ${firstDeltaLine} in ${topGain.label}${detailSuffix}.`,
+          );
+        }
       } else {
         bullets.push(
           isBm
@@ -196,11 +208,27 @@ export function buildReasonWhySummary(state: ProposalState, heroIdx: number): Re
   const cv = getProjectedCashValue(visible, hero, idx);
 
   if (nd && ndGap && ndGap.unprotectedGap > 0) {
-    bullets.push(
-      isBm
-        ? `Dibina mengikut bil keluarga ${fmtRm(nd.monthly_bills_myr)}/bln dan sasaran perlindungan ${fmtRm(ndGap.totalNeed)} (jurang ${fmtRm(ndGap.unprotectedGap)} untuk ditutup).`
-        : `Built around your ${fmtRm(nd.monthly_bills_myr)}/mo family bills and ${fmtRm(ndGap.totalNeed)} total protection target (${fmtRm(ndGap.unprotectedGap)} gap to close).`,
-    );
+    const heroCover = Math.max(0, sumCovered);
+    if (heroCover >= ndGap.totalNeed && ndGap.totalNeed > 0) {
+      bullets.push(
+        isBm
+          ? `Menutup sepenuhnya sasaran perlindungan ${fmtRm(ndGap.totalNeed)} (bil keluarga ${fmtRm(nd.monthly_bills_myr)}/bln) bermula Hari Pertama.`
+          : `Covers your full ${fmtRm(ndGap.totalNeed)} protection target (${fmtRm(nd.monthly_bills_myr)}/mo family bills) from Day 1.`,
+      );
+    } else if (heroCover > 0) {
+      const remaining = Math.max(0, ndGap.totalNeed - heroCover);
+      bullets.push(
+        isBm
+          ? `Menutup ${fmtRm(heroCover)} daripada sasaran perlindungan ${fmtRm(ndGap.totalNeed)} (baki jurang ${fmtRm(remaining)}; bil keluarga ${fmtRm(nd.monthly_bills_myr)}/bln).`
+          : `Covers ${fmtRm(heroCover)} of your ${fmtRm(ndGap.totalNeed)} protection target (${fmtRm(remaining)} gap remaining; ${fmtRm(nd.monthly_bills_myr)}/mo family bills).`,
+      );
+    } else {
+      bullets.push(
+        isBm
+          ? `Disemak mengikut bil keluarga ${fmtRm(nd.monthly_bills_myr)}/bln dan sasaran perlindungan ${fmtRm(ndGap.totalNeed)} (jurang ${fmtRm(ndGap.unprotectedGap)} untuk ditutup).`
+          : `Benchmarked against your ${fmtRm(nd.monthly_bills_myr)}/mo family bills and ${fmtRm(ndGap.totalNeed)} protection target (${fmtRm(ndGap.unprotectedGap)} gap to close).`,
+      );
+    }
   } else if (waiver) {
     bullets.push(
       isBm

@@ -1343,6 +1343,11 @@ el("btn-present-zout").addEventListener("click", () => presentPanzoom?.zoomOut()
 el("btn-present-zreset").addEventListener("click", () => renderPresentSheet());
 
 el("btn-present-discovery-shortcut")?.addEventListener("click", () => {
+  if (state.options.length === 0) {
+    el("decode-status").textContent =
+      "Tip: Upload a PDF or click Load Sample first so Discovery can apply directly to your quote.";
+    return;
+  }
   openPresentMode();
   setPresentViewMode("discovery");
 });

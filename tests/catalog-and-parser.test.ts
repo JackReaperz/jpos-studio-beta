@@ -15,6 +15,7 @@ import {
   formatClientName,
   formatDeductibleClean,
   mergeParsedFiles,
+  parsePdfArrayBuffer,
   resolveOptionDisplayLabels,
 } from "../src/mpos-parser";
 import { formatCatalogError } from "../src/error-catalog";
@@ -306,11 +307,31 @@ describe("v4.3.0 Product Catalog & Fuse.js Fuzzy Plan/Rider Matching", () => {
     expect(alRow?.values[1]).toBe("RM2,000,000\nNo Lifetime Limit");
   });
 
-  it("formats centralized Error Catalogue messages cleanly without em dashes", () => {
+  it("formats centralized Error Catalogue messages cleanly without em dashes", async () => {
     const msg = formatCatalogError("JPOS-PDF-002");
     expect(msg).toContain("[JPOS-PDF-002]");
     expect(msg).toContain("MPOS");
     expect(msg).not.toContain("\u2014");
+
+    // Minimal valid 1-page PDF with empty text layer triggers [JPOS-PDF-002]
+    const blankPdfStr = [
+      "%PDF-1.4",
+      "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+      "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+      "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >> endobj",
+      "xref",
+      "0 4",
+      "0000000000 65535 f ",
+      "0000000009 00000 n ",
+      "0000000058 00000 n ",
+      "0000000115 00000 n ",
+      "trailer << /Size 4 /Root 1 0 R >>",
+      "startxref",
+      "189",
+      "%%EOF",
+    ].join("\n");
+    const blankBuf = new TextEncoder().encode(blankPdfStr).buffer;
+    await expect(parsePdfArrayBuffer(blankBuf, "scanned.pdf")).rejects.toThrow(/\[JPOS-PDF-002\]/);
   });
 
   it("preserves unmapped riders via zero-drop pass-through in buildComparisonMatrix", () => {

@@ -16,7 +16,7 @@ import type { ProposalState } from "./types";
 
 const timelineCleanupMap = new WeakMap<HTMLElement, () => void>();
 
-function cleanupTimelineForHost(host: HTMLElement): void {
+export function cleanupTimelineForHost(host: HTMLElement): void {
   const prev = timelineCleanupMap.get(host);
   if (prev) {
     prev();

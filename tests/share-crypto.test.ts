@@ -1,17 +1,23 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { redactNric } from "../src/pdf-engine";
 import { decryptSharePayload, encryptSharePayload, sanitizeProposalForShare } from "../src/share-crypto";
 import { formatShareStatsLine } from "../src/share-client";
 import { SAMPLE_STATE } from "../src/sample";
 import type { ProposalState } from "../src/types";
 
 describe("v5.0.0-alpha.1 Zero-Knowledge Encrypted Shareable Links", () => {
-  it("strips NRIC patterns and raw_preview in sanitizeProposalForShare", () => {
+  it("strips NRIC patterns (hyphen, space, compact), emails, phones, policy IDs, and raw_preview", () => {
+    expect(redactNric("880101 14 5566")).toBe("[NRIC-REDACTED-PDPA]");
+    expect(redactNric("880101-14-5566")).toBe("[NRIC-REDACTED-PDPA]");
+    expect(redactNric("880101145566")).toBe("[NRIC-REDACTED-PDPA]");
+
     const dirty: ProposalState = {
       ...SAMPLE_STATE,
-      client_name: "Ahmad Razak (880101-14-5566)",
-      advisor_note: "Client NRIC 900512145566 verified on site.",
+      client_name: "Ahmad Razak (880101 14 5566)",
+      advisor_note: "Contact ahmad@example.com or +6012-3456789, Policy #POL99887766, NRIC 900512145566.",
+      custom_fields: [{ label: "Ref", value: "Cert 1234567890 / 019-8877665 / test@mail.my" }],
       raw_preview: "SENSITIVE RAW PDF DUMP 880101-14-5566",
       parse_warnings: ["internal warning"],
     };
@@ -21,8 +27,13 @@ describe("v5.0.0-alpha.1 Zero-Knowledge Encrypted Shareable Links", () => {
 
     expect(sanitized.raw_preview).toBeUndefined();
     expect(sanitized.parse_warnings).toBeUndefined();
-    expect(serialized).not.toContain("880101-14-5566");
+    expect(serialized).not.toContain("880101 14 5566");
     expect(serialized).not.toContain("900512145566");
+    expect(serialized).not.toContain("ahmad@example.com");
+    expect(serialized).not.toContain("test@mail.my");
+    expect(serialized).not.toContain("+6012-3456789");
+    expect(serialized).not.toContain("019-8877665");
+    expect(serialized).not.toContain("POL99887766");
     expect(serialized).not.toContain("SENSITIVE RAW PDF DUMP");
     expect(sanitized.options.length).toBe(SAMPLE_STATE.options.length);
   });

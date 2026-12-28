@@ -164,4 +164,29 @@ describe("v4.4.0-alpha.1 Auto-Generated 'Why We Picked This Plan' Card", () => {
     expect(bmHtml).toContain("Kenapa Pelan Ini Dipilih");
     expect(bmHtml).not.toContain("\u2014");
   });
+
+  it("avoids '+Included (Included)' duplication and frames partial Discovery coverage honestly", () => {
+    const base = makeTwoOptionState();
+    const boolDiffState: ProposalState = {
+      ...base,
+      matrix_rows: [
+        { section: "Protection & Benefits", label: "Waiver of Contribution (CI / TPD)", values: ["", "Included"] },
+        { section: "Protection & Benefits", label: "Room & Board", values: ["RM200 R&B/Day", "RM250 R&B/Day\n(Increases by 20% every 5 yrs subject to no claims)\nMax R&B = RM500/Day"] },
+      ],
+      needs_discovery: {
+        monthly_bills_myr: 5000,
+        runway_years: 5,
+        total_debts_myr: 250000,
+        recovery_buffer_myr: 120000,
+        existing_cover_myr: 0,
+      },
+    };
+
+    const upgraded = buildReasonWhySummary(boolDiffState, 1);
+    expect(upgraded.bullets[0]).not.toContain("+Included");
+    expect(upgraded.bullets[0]).not.toContain("(Included)");
+    expect(upgraded.bullets[0]).toContain("Waiver");
+    expect(upgraded.bullets[2]).toContain("Covers RM250,000 of your RM670,000 protection target");
+    expect(upgraded.bullets[2]).toContain("RM420,000 gap remaining");
+  });
 });

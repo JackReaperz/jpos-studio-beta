@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildTimelineSeries } from "../src/timeline-chart";
+import { buildTimelineSeries, pickDefaultTimelineIndex } from "../src/timeline-chart";
 import type { OptionItem } from "../src/types";
 
 function makeOption(allCashValues: OptionItem["all_cash_values"]): OptionItem {
@@ -51,6 +51,8 @@ describe("v4.4.0-alpha.2 Timeline Chart Series (Paid vs. Projected Cash Value)",
     expect(series.crossover).toBeNull();
     expect(series.peakHighValue).toBe(42000);
     expect(series.finalTotalPaid).toBe(60000);
+    // Defaults to Year 10 (index 1), not final year (index 2)
+    expect(pickDefaultTimelineIndex(series.points, series.crossover)).toBe(1);
   });
 
   it("handles empty all_cash_values gracefully without throwing", () => {

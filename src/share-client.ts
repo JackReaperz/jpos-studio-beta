@@ -1,5 +1,5 @@
 import { get as idbGet, set as idbSet } from "idb-keyval";
-import { buildSpouseSheetHtml, renderLifeBriefView } from "./decision-brief-ui";
+import { buildSpouseSheetHtml, cleanupTimelineForHost, renderLifeBriefView } from "./decision-brief-ui";
 import { esc } from "./html-utils";
 import { buildSummarySheetHtml } from "./proposal-renderer";
 import { decryptSharePayload, encryptSharePayload } from "./share-crypto";
@@ -86,6 +86,7 @@ export async function tryMountSharedClientView(root: HTMLElement): Promise<boole
     if (document.visibilityState === "hidden") flushTabTime();
     else tabStartedAt = Date.now();
   });
+  window.addEventListener("pagehide", flushTabTime);
 
   root.innerHTML = `<div class="share-viewer-shell">
     <header class="share-viewer-bar">
@@ -106,6 +107,7 @@ export async function tryMountSharedClientView(root: HTMLElement): Promise<boole
       flushTabTime();
       activeTab = tab;
     }
+    cleanupTimelineForHost(bodyEl);
     storyCtrl?.close();
     root.querySelectorAll<HTMLButtonElement>("[data-sv-tab]").forEach((b) => {
       b.classList.toggle("is-active", b.dataset.svTab === tab);

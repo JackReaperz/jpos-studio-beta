@@ -1,5 +1,13 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v5.0.0-alpha.5 (2026-12-29) - "[PRO-TRIAL] Storyboard Narrative Beat & Visual Restraint Overhaul"
+
+### Improved
+- **[PRO-TRIAL] Calm 3-Beat Narrative Copy (`src/storyboard-model.ts`):** Added `buildNarrativeBeatCopy()` across all 5 priorities (`family_bills`, `hospital_savings`, `income_recovery`, `debt_shield`, `wealth_legacy`) in natural Malaysian English and Bahasa Melayu - pairing a grounded normal-life baseline, a respectful pause-weight line, and a single focal-number quiet-relief headline (with clear `Non-Guaranteed` / `Tidak Dijamin` tags whenever projected cash value is shown).
+- **[PRO-TRIAL] Visual Restraint & iPad Pacing (`src/storyboard-player.ts` & `src/styles.css`):** Replaced the top progress bar with a minimal 4-dot indicator, added generous vertical breathing room and subtle tension-to-release surfaces (calm slate -> warm amber shortfall focus -> crisp emerald relief), enforced `44px` minimum height on iPad `Back` / `Next` buttons, and added `220ms ease-out` transitions honoring `prefers-reduced-motion: reduce`.
+
+---
+
 ## Patch v5.0.0-alpha.4 (2026-12-29) - "[PRO-TRIAL] Smart 3-Mode Decision Charts"
 
 ### New & Improved

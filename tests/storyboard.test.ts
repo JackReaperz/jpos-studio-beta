@@ -186,3 +186,37 @@ test("family_bills presets include EPF Belanjawanku sourceNote in EN and BM and 
   assert.ok(!modelSrc.includes("\u2014"), "src/storyboard-model.ts must contain zero em dashes");
   assert.ok(!boundaryDoc.includes("\u2014"), "docs/RELEASE_BOUNDARY.md must contain zero em dashes");
 });
+
+test("all 5 priorities generate calm EN and BM narrative beats with zero meta-labels or em dashes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const priorities = [
+    "family_bills",
+    "hospital_savings",
+    "income_recovery",
+    "debt_shield",
+    "wealth_legacy",
+  ] as const;
+
+  for (const lang of ["en", "bm"] as const) {
+    for (const priority of priorities) {
+      const state: ProposalState = {
+        ...structuredClone(SAMPLE_STATE),
+        doc_lang: lang,
+      };
+      const story = buildEmotionalStory(state, priority);
+      assert.ok(story.beats.calmBaseline.length > 10);
+      assert.ok(story.beats.pauseWeight.length > 10);
+      assert.ok(story.beats.quietReliefHeadline.length > 10);
+
+      const serialized = JSON.stringify(story.beats);
+      assert.doesNotMatch(serialized, /\bundefined\b|\bNaN\b/);
+      assert.doesNotMatch(serialized, /Beat 1|What Is|Disruption|StoryBrand|Call to Action/i);
+      assert.ok(!serialized.includes("\u2014"), "Narrative beats must not contain em dashes");
+    }
+  }
+
+  const playerSrc = readFileSync(new URL("../src/storyboard-player.ts", import.meta.url), "utf8");
+  const changelogSrc = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+  assert.ok(!playerSrc.includes("\u2014"), "src/storyboard-player.ts must contain zero em dashes");
+  assert.ok(!changelogSrc.includes("\u2014"), "CHANGELOG.md must contain zero em dashes");
+});

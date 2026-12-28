@@ -85,6 +85,13 @@ export interface GhostOptionRef {
   isRecommended: boolean;
 }
 
+export interface NarrativeBeatCopy {
+  calmBaseline: string;
+  pauseWeight: string;
+  quietReliefHeadline: string;
+  cashValueTag?: string;
+}
+
 export interface EmotionalStoryData {
   lang: DocLang;
   productLine: "takaful" | "conventional";
@@ -121,6 +128,7 @@ export interface EmotionalStoryData {
   bridgeCta: string;
   bridgeRowIndices: number[];
   disclaimer: string;
+  beats: NarrativeBeatCopy;
 }
 
 export function detectBillIcon(label: string): BillIconKind {
@@ -678,6 +686,95 @@ function relatableDailyAnchor(dailyNum: number, isBm: boolean): string {
     : "Turning a slice of daily cashflow into guaranteed family backup.";
 }
 
+export function buildNarrativeBeatCopy(
+  priority: StoryPriorityId,
+  params: {
+    lang: DocLang;
+    baselineAmountMyr: number;
+    shieldLabel: string;
+    dailyMyr: string;
+    projectedCashValueText?: string;
+  },
+): NarrativeBeatCopy {
+  const isBm = params.lang === "bm";
+  const baseAmt = fmtRm(params.baselineAmountMyr);
+  const { shieldLabel, dailyMyr, projectedCashValueText } = params;
+
+  if (priority === "hospital_savings") {
+    return {
+      calmBaseline: isBm
+        ? "Hari ini, simpanan anda dibina sedikit demi sedikit untuk masa depan keluarga."
+        : "Right now, your savings grow quietly month by month for your family's future.",
+      pauseWeight: isBm
+        ? `Ia jarang sekali hanya soal bil ${baseAmt} - ia tentang melihat simpanan bertahun susut dalam seminggu.`
+        : `It is rarely just the ${baseAmt} bill - it is watching years of family savings disappear in one week.`,
+      quietReliefHeadline: isBm
+        ? `Dengan RM${dailyMyr}/hari, ${shieldLabel} melindungi simpanan keluarga anda dahulu`
+        : `For RM${dailyMyr}/day, ${shieldLabel} steps in before your savings get touched`,
+    };
+  }
+
+  if (priority === "income_recovery") {
+    return {
+      calmBaseline: isBm
+        ? "Hari ini, kesihatan dan pendapatan anda menggerakkan seluruh isi rumah setiap hari."
+        : "Right now, your health and income carry the household forward every day.",
+      pauseWeight: isBm
+        ? "Kad perubatan membayar bil hospital, bukan 12 bulan pemulihan dan kos penjagaan di rumah."
+        : "Medical cards pay the hospital, not the 12 months of recovery and family bills at home.",
+      quietReliefHeadline: isBm
+        ? `Dengan RM${dailyMyr}/hari, ${shieldLabel} memberi tunai untuk fokus pemulihan di rumah`
+        : `For RM${dailyMyr}/day, ${shieldLabel} gives you cash to focus on healing at home`,
+    };
+  }
+
+  if (priority === "debt_shield") {
+    return {
+      calmBaseline: isBm
+        ? "Hari ini, setiap ansuran membina rumah dan aset untuk orang tersayang."
+        : "Right now, every installment builds a home and assets for the people you love.",
+      pauseWeight: isBm
+        ? `Tiada siapa mahu meninggalkan baki pinjaman ${baseAmt} untuk ditanggung keluarga bersendirian.`
+        : `No one wants to leave a ${baseAmt} mortgage behind for the people they love to figure out alone.`,
+      quietReliefHeadline: isBm
+        ? `Dengan RM${dailyMyr}/hari, ${shieldLabel} melangsaikan hutang supaya aset kekal milik keluarga`
+        : `For RM${dailyMyr}/day, ${shieldLabel} clears listed debts so your family keeps the assets`,
+    };
+  }
+
+  if (priority === "wealth_legacy") {
+    const cashValueTag = projectedCashValueText
+      ? isBm
+        ? `Unjuran nilai tunai: ${projectedCashValueText} (Tidak Dijamin)`
+        : `Projected cash value: ${projectedCashValueText} (Non-Guaranteed)`
+      : undefined;
+    return {
+      calmBaseline: isBm
+        ? "Hari ini, anda sedang membina asas pendidikan anak, persaraan, dan warisan keluarga."
+        : "Right now, you are laying the groundwork for education, retirement, and a lasting family legacy.",
+      pauseWeight: isBm
+        ? `Mengumpul ${baseAmt} sendiri perlukan disiplin bertahun tanpa gangguan - satu ujian boleh memendekkannya.`
+        : `Building ${baseAmt} by hand takes years of uninterrupted discipline - one pause can cut that runway short.`,
+      quietReliefHeadline: isBm
+        ? `Dengan RM${dailyMyr}/hari, ${shieldLabel} mengunci nilai warisan Hari Pertama sambil membina nilai jangka panjang`
+        : `For RM${dailyMyr}/day, ${shieldLabel} locks in your Day-1 estate while building long-term value`,
+      cashValueTag,
+    };
+  }
+
+  return {
+    calmBaseline: isBm
+      ? `Hari ini, rumah tangga berjalan tenang dengan ${baseAmt} sebulan.`
+      : `Right now, home runs smoothly on ${baseAmt} a month.`,
+    pauseWeight: isBm
+      ? "Ia bukan sekadar bil bulanan - ia tentang mengekalkan rentak hidup keluarga tanpa keputusan tergesa-gesa."
+      : "It is not just the monthly bills - it is keeping your family's routine steady without rushing hard choices.",
+    quietReliefHeadline: isBm
+      ? `Dengan RM${dailyMyr}/hari, ${shieldLabel} sedia menampung bil rumah dengan tenang`
+      : `For RM${dailyMyr}/day, ${shieldLabel} steps in to keep home bills paid calmly`,
+  };
+}
+
 export function buildEmotionalStory(
   state: ProposalState,
   chosenPriority?: StoryPriorityId,
@@ -910,6 +1007,24 @@ export function buildEmotionalStory(
   }
 
   const planNoun = isTakaful ? (isBm ? "sijil Takaful" : "Takaful certificate") : isBm ? "polisi insurans" : "insurance policy";
+  const baselineAmountMyr =
+    activePriority === "hospital_savings"
+      ? 85000
+      : activePriority === "income_recovery"
+        ? state.needs_discovery?.recovery_buffer_myr || 120000
+        : activePriority === "debt_shield"
+          ? state.needs_discovery?.total_debts_myr || 250000
+          : activePriority === "wealth_legacy"
+            ? 250000
+            : state.needs_discovery?.monthly_bills_myr || 5000;
+  const bestCash = activePriority === "wealth_legacy" ? extractBestCashValue(visible, hero, heroIndex, isBm) : { text: "", label: "" };
+  const beats = buildNarrativeBeatCopy(activePriority, {
+    lang,
+    baselineAmountMyr,
+    shieldLabel: reframeAnchorValue,
+    dailyMyr,
+    projectedCashValueText: bestCash.text || undefined,
+  });
 
   return {
     lang,
@@ -950,10 +1065,11 @@ export function buildEmotionalStory(
     bridgeSub: isBm
       ? `Kami sudah tandakan ${bridgeRowIndices.length} baris utama dalam jadual sebut harga anda supaya mudah disemak bersama.`
       : `We've highlighted the exact ${bridgeRowIndices.length} rows behind this inside your live quotation table.`,
-    bridgeCta: isBm ? "Lihat Pecahan Penuh ->" : "Show Me How It Works ->",
+    bridgeCta: isBm ? "Lihat Jadual Perbandingan ->" : "View Side-by-Side Matrix ->",
     bridgeRowIndices,
     disclaimer: isBm
       ? `Ilustrasi cerita pendidikan sahaja berdasarkan sebut harga MPOS. Tertakluk kepada terma rasmi ${planNoun} Great Eastern.`
       : `Educational story illustration based on your MPOS quotation. Subject to official Great Eastern ${planNoun} terms.`,
+    beats,
   };
 }

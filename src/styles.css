@@ -5779,3 +5779,108 @@ body.is-share-viewer > *:not(#share-viewer-root) {
     grid-column: span 1;
   }
 }
+
+/* ============================================================================
+   v5.0.0-alpha.5: STORYBOARD NARRATIVE BEAT & VISUAL RESTRAINT POLISH
+   ============================================================================ */
+@keyframes sbCalmFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.sb-scene.sb-dir-next,
+.sb-scene.sb-dir-prev {
+  animation: sbCalmFadeIn 220ms ease-out both;
+}
+.sb-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.sb-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: rgba(148, 163, 184, 0.35);
+  cursor: pointer;
+  transition: width 180ms ease, background-color 180ms ease;
+}
+.sb-dot.is-done {
+  background: rgba(14, 124, 102, 0.55);
+}
+.sb-dot.is-current {
+  width: 26px;
+  background: #0E7C66;
+}
+.sb-story-card {
+  padding: 34px 34px;
+  gap: 16px;
+}
+.sb-scene-calm {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+.sb-calm-baseline {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #334155;
+  opacity: 0.78;
+  max-width: 560px;
+}
+.sb-pause-weight {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #334155;
+  opacity: 0.78;
+  max-width: 720px;
+}
+.sb-scene-pause .sb-contrast-without {
+  background: #FFFBEB;
+  border-color: #F59E0B;
+  border-width: 1.5px;
+}
+.sb-scene-pause .sb-c-warn {
+  background: #FEF3C7;
+  color: #92400E;
+}
+.sb-scene-pause .sb-shortfall-red {
+  color: #B45309;
+}
+.sb-scene-relief {
+  background: #F4FBF9;
+  border-color: #86EFAC;
+}
+.sb-cv-tag {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  opacity: 0.76;
+}
+.sb-story-sub,
+.sb-tiny-disclaimer {
+  opacity: 0.74;
+}
+.sb-inline-nav .ph-btn {
+  min-height: 44px;
+  padding: 10px 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-scene.sb-dir-next,
+  .sb-scene.sb-dir-prev,
+  .sb-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}

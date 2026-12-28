@@ -93,8 +93,9 @@ function renderBillFrameHtml(
             ? `${impact.pct}% daripada jumlah bil ini`
             : `${impact.pct}% of this bill covered`;
 
-  return `<div class="sb-scene sb-story-card sb-bill-scene ${dirClass}" data-step="2">
+  return `<div class="sb-scene sb-story-card sb-bill-scene sb-scene-pause ${dirClass}" data-step="2">
     <div class="sb-kicker">${esc(data.contrastKicker)}</div>
+    <p class="sb-pause-weight">${esc(data.beats.pauseWeight)}</p>
     <div class="sb-bill-layout">
       <!-- LEFT: Interactive Mock-Up Bill Receipt -->
       <section class="sb-bill-receipt" aria-label="${esc(billHeading)}">
@@ -220,9 +221,10 @@ export function renderEmotionalStepHtml(
   }
 
   if (stepIdx === 1) {
-    return `<div class="sb-scene sb-story-card ${dirClass}" data-step="1">
+    return `<div class="sb-scene sb-story-card sb-scene-calm ${dirClass}" data-step="1">
       <div class="sb-story-art-hero">${renderStorySketch(data.momentArt)}</div>
       <div class="sb-kicker">${esc(data.momentKicker)}</div>
+      <p class="sb-calm-baseline">${esc(data.beats.calmBaseline)}</p>
       <h2 class="sb-story-headline">${esc(data.momentHeadline)}</h2>
       <p class="sb-story-sub">${esc(data.momentSub)}</p>
     </div>`;
@@ -251,7 +253,7 @@ export function renderEmotionalStepHtml(
   }
 
   if (stepIdx === 3) {
-    return `<div class="sb-scene sb-story-card ${dirClass}" data-step="3">
+    return `<div class="sb-scene sb-story-card sb-scene-relief ${dirClass}" data-step="3">
       <div class="sb-kicker">${esc(data.reframeKicker)}</div>
       <div class="sb-reframe-anchor">
         <span>${esc(data.reframeAnchorLabel)}</span>
@@ -262,8 +264,9 @@ export function renderEmotionalStepHtml(
         <span class="sb-daily-pill">RM${esc(data.dailyMyr)} / ${isBm ? "hari" : "day"}</span>
         <span class="sb-daily-mo">${fmtRm(data.monthlyMyr)}/${isBm ? "bulan" : "month"}</span>
       </div>
-      <h3 class="sb-reframe-line">${esc(data.reframeDailyLine)}</h3>
+      <h3 class="sb-reframe-line">${esc(data.beats.quietReliefHeadline)}</h3>
       <p class="sb-story-sub">${esc(data.reframeRelatable)}</p>
+      ${data.beats.cashValueTag ? `<p class="sb-cv-tag">${esc(data.beats.cashValueTag)}</p>` : ""}
     </div>`;
   }
 
@@ -367,14 +370,18 @@ export function createStoryboardController(
         : "";
 
     hostEl.innerHTML = `<div class="sb-shell ${autoPlay ? "is-autoplay" : ""}">
-      <div class="sb-progress-bar" aria-hidden="true">
-        ${[0, 1, 2, 3, 4]
-          .map(
-            (i) =>
-              `<button type="button" class="sb-seg ${i < stepIdx ? "is-done" : ""} ${i === stepIdx ? "is-current" : ""}" data-sb-goto="${i}" aria-label="Step ${i + 1}"><span class="sb-seg-fill"></span></button>`,
-          )
-          .join("")}
-      </div>
+      ${
+        stepIdx > 0
+          ? `<div class="sb-dots" role="tablist" aria-label="${isBm ? "Kemajuan Cerita" : "Story Progress"}">
+              ${[1, 2, 3, 4]
+                .map(
+                  (i) =>
+                    `<button type="button" class="sb-dot ${i < stepIdx ? "is-done" : ""} ${i === stepIdx ? "is-current" : ""}" data-sb-goto="${i}" aria-label="Frame ${i} of 4"></button>`,
+                )
+                .join("")}
+            </div>`
+          : ""
+      }
       ${optPills}
       <div class="sb-viewport">
         ${renderEmotionalStepHtml(data, stepIdx, lastDir, {

@@ -60,6 +60,7 @@ import { downloadRedactedDebugJson, isDebugMode } from "./debug-inspector";
 import { createClarityController, type PresentViewMode } from "./clarity-controller";
 import { createStoryboardController, type StoryboardController, type StoryboardSeed } from "./storyboard-player";
 import { getDiscoveryTargetForPriority, renderNeedsDiscoveryView } from "./needs-discovery";
+import { initAgentShareControls, tryMountSharedClientView } from "./share-client";
 import type { DocLang, Orientation, ParsedQuotation, PlanThemeId, ProductLine, ProposalState } from "./types";
 
 declare global {
@@ -2138,6 +2139,11 @@ async function boot(): Promise<void> {
   const activeProf = getActiveProfile();
   updateProfileButton();
 
+  const shareRoot = el("share-viewer-root");
+  if (shareRoot && (await tryMountSharedClientView(shareRoot))) {
+    return;
+  }
+
   // Always start clean on refresh; never auto-hydrate the previous quote into the workspace.
   if (params.get("sample") === "1") {
     state = structuredClone(SAMPLE_STATE);
@@ -2221,6 +2227,7 @@ async function boot(): Promise<void> {
   initHelpDialog(() => {
     el("btn-load-sample").click();
   });
+  initAgentShareControls(() => state);
 
   const qTab = params.get("tab");
   if (qTab && ["sheet", "poster", "pitch"].includes(qTab)) {

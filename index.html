@@ -41,6 +41,10 @@
           <button type="button" id="btn-present-discovery-shortcut" class="btn btn-present" title="60-Second Family Needs Discovery">Discovery</button>
           <button type="button" id="btn-present-story-shortcut" class="btn btn-present" title="Launch Personal Storyboard">Storyboard</button>
           <button type="button" id="btn-present" class="btn btn-present">Present</button>
+          <details id="share-activity-menu" class="more-menu share-menu">
+            <summary class="btn" title="Share Zero-Knowledge Live Link & View Activity">Share Link</summary>
+            <div id="share-activity-panel" class="more-popover share-popover"></div>
+          </details>
           <button type="button" id="btn-export-docx" class="btn btn-amber">Word</button>
           <button type="button" id="btn-export-pdf" class="btn btn-primary">PDF</button>
           <details id="more-menu" class="more-menu">
@@ -529,6 +533,8 @@
       <button type="button" class="mbb-btn mbb-present" id="btn-mobile-present">Present</button>
     </nav>
   </div>
+
+  <div id="share-viewer-root" class="share-viewer-root hidden"></div>
 
   <!-- Fullscreen Client Present Mode Overlay -->
   <div id="present-overlay" class="present-overlay hidden" role="dialog" aria-modal="true" aria-label="Client Presentation">

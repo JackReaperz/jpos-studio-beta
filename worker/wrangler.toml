@@ -1,0 +1,7 @@
+name = "jpos-share-api"
+main = "share-api.ts"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "JPOS_SHARES"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

@@ -1,5 +1,14 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v5.0.0-alpha.1 (2026-12-28) - "Zero-Knowledge Shareable Client Links & View Tracking"
+
+### New & Improved
+- **Zero-Knowledge Browser Encryption (`src/share-crypto.ts`):** Scrubs NRIC numbers via `redactNric()` and strips `raw_preview` / debug fields before compressing with `fflate` and encrypting locally with Web Crypto `AES-GCM` (256-bit). The decryption key stays strictly in the URL `#k=` fragment and is never transmitted to any server.
+- **Free-Tier Cloudflare Worker API (`worker/share-api.ts` & `worker/wrangler.toml`):** Added a lightweight Cloudflare KV Worker (`JPOS_SHARES`) with `POST /api/shares` (auto-expiring in 14 days by default, max 30 days, 512KB cap), `GET /api/shares/:id`, anonymous `POST /api/shares/:id/ping` (`{ tab, seconds }` only, zero PII/IP), and bearer-protected `GET /api/shares/:id/stats`, plus a 3-step deployment guide in `docs/SHARE_SETUP.md`.
+- **Read-Only Client Viewer & Agent Link Activity (`src/share-client.ts`):** Opening `?share=<id>#k=<key>` decrypts locally into a clean read-only client view (`Matrix | Brief | Story | Spouse`) with anonymous tab-time beacons. Agents get a `Share Link` popover in the top toolbar to copy WhatsApp-ready links and refresh anonymous view stats (`Opened 3x · Spouse Page 48s · Matrix 32s`), while offline GitHub Pages mode continues working cleanly when `VITE_SHARE_API_URL` is unset.
+
+---
+
 ## Patch v4.4.0-alpha.3 (2026-12-28) - "60-Second iPad Needs Discovery -> Storyboard Bridge"
 
 ### New & Improved

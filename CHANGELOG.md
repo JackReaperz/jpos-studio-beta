@@ -1,5 +1,13 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v5.0.0-alpha.6 (2026-12-29) - "Dead Code Cleanup & Release Boundary Audit"
+
+### Removed & Updated
+- **[PRO-TRIAL] Removed Unused Legacy v1 Story Code:** Deleted 1,420 lines of unused v1 story files (`src/story-engine.ts`, `src/story-renderer.ts`, `tests/story.test.ts`) fully superseded by `src/storyboard-model.ts` and `src/storyboard-player.ts` (kept `src/story-art.ts`), and removed `story-engine.ts` from `LEGACY_LARGE_FILES` in `scripts/hygiene-check.mjs`.
+- **[CORE] Updated Release Boundary (`docs/RELEASE_BOUNDARY.md`):** Added `src/chart-modes.ts`, `src/decision-brief.ts`, and `src/clarity-controller.ts` to Section 2 (`[PRO-TRIAL]`), marked the entire `src/decision-brief-ui.ts` module as `[PRO-TRIAL]`, and removed the deleted v1 story filenames.
+
+---
+
 ## Patch v5.0.0-alpha.5 (2026-12-29) - "[PRO-TRIAL] Storyboard Narrative Beat & Visual Restraint Overhaul"
 
 ### Improved

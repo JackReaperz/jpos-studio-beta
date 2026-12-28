@@ -27,10 +27,11 @@ Interactive presentation flows, client discovery, visual timelines, spouse decis
 | Feature | Files / Scope |
 | --- | --- |
 | 60-Second iPad Needs Discovery | `src/needs-discovery.ts` |
-| Interactive Storyboard & Art | `src/storyboard-model.ts`, `src/storyboard-player.ts`, `src/story-engine.ts`, `src/story-renderer.ts`, `src/story-art.ts` |
-| Paid vs. Cash Value Timeline Chart | `src/timeline-chart.ts` |
+| Interactive Storyboard & Art | `src/storyboard-model.ts`, `src/storyboard-player.ts`, `src/story-art.ts` |
+| Smart 3-Mode Decision Charts | `src/chart-modes.ts`, `src/timeline-chart.ts` |
 | Auto-Generated "Why We Picked This Plan" Card | `src/reason-why.ts` |
-| 1-Page Spouse Decision Sheet | Spouse Page sections inside `src/decision-brief-ui.ts` |
+| Life Brief, Spouse Decision Sheet, Semantic Diffs & Objection Bank | `src/decision-brief.ts`, entire `src/decision-brief-ui.ts` (Life Brief, Spouse Page, Floating Diff Card, Spotlight Chips) |
+| Presentation Mode & Diffs Only Controller | `src/clarity-controller.ts` |
 | Zero-Knowledge Share Links & View Tracking | `src/share-crypto.ts`, `src/share-client.ts`, `worker/` |
 | Future Phase 2 Agency Tools | Commission & production engine (planned) |
 

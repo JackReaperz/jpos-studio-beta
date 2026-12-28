@@ -11,7 +11,6 @@ const LEGACY_LARGE_FILES = new Set([
   "decision-brief.ts",
   "storyboard-model.ts",
   "docx-exporter.ts",
-  "story-engine.ts",
   "storyboard-player.ts",
   "decision-brief-ui.ts",
 ]);

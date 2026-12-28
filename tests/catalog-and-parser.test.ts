@@ -13,9 +13,11 @@ import {
   buildComparisonMatrix,
   buildProductOptionLabels,
   formatClientName,
+  formatDeductibleClean,
   mergeParsedFiles,
   resolveOptionDisplayLabels,
 } from "../src/mpos-parser";
+import { formatCatalogError } from "../src/error-catalog";
 import { buildRedactedDebugPayload, isDebugMode, scrubPiiText } from "../src/debug-inspector";
 import { buildNanoBananaPrompt, buildSummarySheetHtml } from "../src/proposal-renderer";
 import type { ParsedQuotation } from "../src/types";
@@ -195,6 +197,120 @@ describe("v4.3.0 Product Catalog & Fuse.js Fuzzy Plan/Rider Matching", () => {
     const yaqeen = matchPlanFromCatalog("4001");
     expect(yaqeen.matched).toBe(true);
     expect(yaqeen.entry?.name).toBe("i-Great Yaqeen");
+  });
+
+  it("formats Evo Signature dual TGJ/Non-TGJ deductibles, R&B 20% escalator, No Lifetime Limit & Outpatient Benefits", () => {
+    // Wide spacing TGJ / Non-TGJ extraction
+    const wideTgj = formatDeductibleClean(
+      "Deductible: RM500 per certificate year at any approved TGJ Panel Hospital; RM1,000 per certificate year at Non-TGJ Hospital",
+    );
+    expect(wideTgj).toBe("RM500 @ TGJ Hospital\nRM1,000 @ Non-TGJ Hospital");
+
+    const rows = buildComparisonMatrix(
+      [
+        {
+          label: "Evo 1",
+          plan_name: "i-Great Evo (i-Medi Signature)",
+          plan_theme: "signature",
+          sum_covered_myr: 200000,
+          monthly_myr: 320,
+          annual_myr: 3840,
+          coverage_term: "48 Years (Up to Age 80)",
+          coverage_term_years: 48,
+          medical_annual_limit: "RM2,500,000",
+          medical_deductible: "RM500 / Certificate Year",
+          recommended: true,
+          riders: [
+            {
+              name: "T MESI250 - i-Medi Signature",
+              sum_covered_myr: 250,
+              monthly_myr: 180,
+              annual_myr: 2160,
+              coverage_term_years: 48,
+            },
+          ],
+        },
+        {
+          label: "Evo 2",
+          plan_name: "i-Great Evo (i-Medi Evolusi)",
+          plan_theme: "evolusi",
+          sum_covered_myr: 200000,
+          monthly_myr: 240,
+          annual_myr: 2880,
+          coverage_term: "48 Years (Up to Age 80)",
+          coverage_term_years: 48,
+          medical_annual_limit: "RM2,000,000",
+          medical_deductible: "RM500 / Certificate Year",
+          recommended: false,
+          riders: [
+            {
+              name: "T MEEV200 - i-Medi Evolusi",
+              sum_covered_myr: 200,
+              monthly_myr: 120,
+              annual_myr: 1440,
+              coverage_term_years: 48,
+            },
+          ],
+        },
+        {
+          label: "Evo 3",
+          plan_name: "i-Great Evo (i-Medi Signature)",
+          plan_theme: "signature",
+          sum_covered_myr: 200000,
+          monthly_myr: 360,
+          annual_myr: 4320,
+          coverage_term: "48 Years (Up to Age 80)",
+          coverage_term_years: 48,
+          medical_annual_limit: "RM2,500,000",
+          medical_deductible: "Zero Deductible",
+          recommended: false,
+          riders: [
+            {
+              name: "T MESI400 - i-Medi Signature",
+              sum_covered_myr: 400,
+              monthly_myr: 220,
+              annual_myr: 2640,
+              coverage_term_years: 48,
+            },
+          ],
+        },
+      ],
+      "takaful",
+      "48 Years (Up to Age 80)",
+      false,
+    );
+
+    const maturityRow = rows.find((r) => r.label === "Plan Maturity Age");
+    expect(maturityRow?.values[0]).toContain("(Auto Extension Until Age 100)");
+    expect(maturityRow?.values[1]).toContain("(Auto Extension Until Age 100)");
+
+    const rbRow = rows.find((r) => r.label === "Room & Board");
+    expect(rbRow?.values[0]).toContain("(Increases by 20% every 5 yrs subject to no claims)");
+    expect(rbRow?.values[0]).toContain("Max R&B = RM500/Day");
+    expect(rbRow?.values[1]).toContain("(Increases by 20% every 5 yrs subject to no claims)");
+    expect(rbRow?.values[1]).toContain("Max R&B = RM400/Day");
+    expect(rbRow?.values[2]).toContain("Max R&B = RM800/Day");
+
+    const dedRow = rows.find((r) => r.label === "Deductible");
+    expect(dedRow?.values[0]).toBe("RM500 @ TGJ Hospital\nRM1,000 @ Non-TGJ Hospital");
+    expect(dedRow?.values[1]).toBe("RM500 / Certificate Year");
+    expect(dedRow?.values[2]).toBe("Zero Deductible");
+
+    const outRow = rows.find((r) => r.label === "Outpatient Benefits");
+    expect(outRow).toBeDefined();
+    expect(outRow?.values[0]).toContain("5% co-takaful");
+    expect(outRow?.values[1]).toContain("12 Specified Illnesses");
+
+    const alRow = rows.find((r) => r.label === "Annual Limit");
+    expect(alRow?.values[0]).toBe("RM2,500,000\nNo Lifetime Limit");
+    expect(alRow?.values[1]).toBe("RM2,000,000\nNo Lifetime Limit");
+  });
+
+  it("formats centralized Error Catalogue messages cleanly without em dashes", () => {
+    const msg = formatCatalogError("JPOS-PDF-002");
+    expect(msg).toContain("[JPOS-PDF-002]");
+    expect(msg).toContain("MPOS");
+    expect(msg).not.toContain("\u2014");
   });
 
   it("preserves unmapped riders via zero-drop pass-through in buildComparisonMatrix", () => {

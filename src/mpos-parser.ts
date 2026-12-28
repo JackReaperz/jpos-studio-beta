@@ -1,7 +1,12 @@
 import { combined, multiply } from "./money";
 import { openPdfWithOxide, redactNric, type PdfTextItem, type PdfDocumentReader } from "./pdf-engine";
 import { defaultKeywordScanner } from "./keyword-scanner";
-import { matchPlanFromCatalog, matchRiderFromCatalog } from "./product-catalog";
+import {
+  getCatalogRiderById,
+  matchPlanFromCatalog,
+  matchRiderFromCatalog,
+  type CatalogRider,
+} from "./product-catalog";
 import type {
   CashValueMilestone,
   CashValueRow,
@@ -1084,13 +1089,16 @@ export function formatDeductibleClean(rawText: string): string {
   if (/\b(?:zero|no)\s+deductible\b/i.test(txt)) return "Zero Deductible";
 
   // Check for TGJ vs Non-TGJ dual deductible (common on i-Medi Signature)
-  const tgjMatch = txt.match(/RM\s*([\d,]+)(?:(?!Non[-\s]?TGJ|RM\s*\d)[^.\n]){0,40}?(?:TGJ|The\s+Great\s+Journey)/i);
-  const nonTgjMatch = txt.match(/RM\s*([\d,]+)(?:(?!RM\s*\d)[^.\n]){0,40}?Non[-\s]?TGJ/i);
+  const tgjMatch =
+    txt.match(/RM\s*([\d,]+)(?:(?!Non[-\s]?TGJ|RM\s*\d)[^.\n]){0,90}?(?:TGJ|The\s+Great\s+Journey)/i) ||
+    txt.match(/(?:^|[^\w-])(?:TGJ|The\s+Great\s+Journey)(?:(?!Non[-\s]?TGJ|RM\s*\d)[^.\n]){0,90}?RM\s*([\d,]+)/i);
+  const nonTgjMatch =
+    txt.match(/RM\s*([\d,]+)(?:(?!RM\s*\d)[^.\n]){0,90}?Non[-\s]?TGJ/i) ||
+    txt.match(/Non[-\s]?TGJ(?:(?!RM\s*\d)[^.\n]){0,90}?RM\s*([\d,]+)/i);
   if (tgjMatch && nonTgjMatch) {
     return `RM${tgjMatch[1]} @ TGJ Hospital\nRM${nonTgjMatch[1]} @ Non-TGJ Hospital`;
   }
 
-  if (nonTgjMatch) return "";
   // Amount first, with optional qualifier words, e.g. "RM20,000 with retirement option deductible per certificate year"
   const dedMatch = txt.match(
     /RM\s*([\d,]+)((?:(?!RM\s*\d|co-?takaful)[^.\n]){0,40}?)\s*deductible(?:\s+per\s+(certificate\s+year|policy\s+year|disability|annum))?/i,
@@ -1115,6 +1123,17 @@ export function formatDeductibleClean(rawText: string): string {
     return `${coTak[1]}% Co-Takaful${coTak[2] ? ` (up to RM${coTak[2]})` : ""}`;
   }
   return "";
+}
+
+export function normalizeSignatureDeductible(deductible: string, planTheme: SinglePlanTheme): string {
+  const cleaned = String(deductible || "").trim();
+  if (!cleaned || planTheme !== "signature") return cleaned;
+  if (/\b(?:zero|no)\s+deductible\b/i.test(cleaned)) return "Zero Deductible";
+  if (/TGJ/i.test(cleaned)) return cleaned;
+  if (/^RM\s*500(?:\b|[^\d,])/i.test(cleaned)) {
+    return "RM500 @ TGJ Hospital\nRM1,000 @ Non-TGJ Hospital";
+  }
+  return cleaned;
 }
 
 export async function parsePdfArrayBuffer(
@@ -1301,6 +1320,7 @@ export async function parsePdfArrayBuffer(
     let medicalAnnualLimit = "";
     let medicalDeductible = "";
     let detectedMedVariant = "";
+    let signatureDualFound = false;
     const hasMedicalRider = benefitParsed.riders.some((r) =>
       /i-?medi|medishield|mevo|meev|mev|mesi|evolusi|signature|medical card/i.test(r.name),
     );
@@ -1317,20 +1337,45 @@ export async function parsePdfArrayBuffer(
           const alMatch = fullTxt.match(/Overall\s+Annual\s+Limit\s*:\s*RM\s*([\d,]+)/i);
           if (alMatch) medicalAnnualLimit = `RM${alMatch[1]}`;
         }
-        if (/Recommended Product/i.test(fullTxt)) {
-          const recHdr = pItems.find((i) => /^Recommended\s+Product$/i.test(i.text.trim()));
-          if (!recHdr) continue;
-          const colItems = pItems.filter((i) => i.x >= Math.max(95, recHdr.x - 30) && i.x < recHdr.x + 115);
-          const colTxt = colItems.map((i) => i.text).join(" ");
-          medicalDeductible = formatDeductibleClean(colTxt);
+        if (!signatureDualFound) {
+          const fullPageDed = formatDeductibleClean(fullTxt);
+          if (/TGJ\s+Hospital/i.test(fullPageDed) && /Non-TGJ\s+Hospital/i.test(fullPageDed)) {
+            medicalDeductible = fullPageDed;
+            signatureDualFound = true;
+          }
         }
-        if (medicalAnnualLimit && medicalDeductible && detectedMedVariant) break;
+        if (!signatureDualFound && /Recommended Product/i.test(fullTxt)) {
+          const recHdr = pItems.find((i) => /^Recommended\s+Product$/i.test(i.text.trim()));
+          if (recHdr) {
+            const colItems = pItems.filter((i) => i.x >= Math.max(95, recHdr.x - 30) && i.x < recHdr.x + 115);
+            const colTxt = colItems.map((i) => i.text).join(" ");
+            const colDed = formatDeductibleClean(colTxt);
+            if (colDed) {
+              medicalDeductible = colDed;
+              if (/TGJ\s+Hospital/i.test(colDed) && /Non-TGJ\s+Hospital/i.test(colDed)) {
+                signatureDualFound = true;
+              }
+            }
+          }
+        }
+        const isSigCandidate =
+          /signature/i.test(detectedMedVariant) ||
+          benefitParsed.riders.some((r) => /signature|mesi|j200|j201/i.test(r.name));
+        if (
+          medicalAnnualLimit &&
+          medicalDeductible &&
+          detectedMedVariant &&
+          (!isSigCandidate || signatureDualFound || /Zero\s+Deductible/i.test(medicalDeductible))
+        ) {
+          break;
+        }
       }
       if (!medicalAnnualLimit) missingFields.push("Medical annual limit");
       if (!medicalDeductible) missingFields.push("Medical Deductible");
     }
 
     const planTheme = detectPlanTheme(planName, benefitParsed.riders, detectedMedVariant);
+    medicalDeductible = normalizeSignatureDeductible(medicalDeductible, planTheme);
     let resolvedPlanName = planName;
     if (/^i-?Great\s+Evo$/i.test(resolvedPlanName)) {
       if (planTheme === "signature") resolvedPlanName = "i-Great Evo (i-Medi Signature)";
@@ -1825,11 +1870,19 @@ export function buildComparisonMatrix(
   rows.push({
     section: "Plan Overview",
     label: "Plan Maturity Age",
-    values: opts.map((o) => o.coverage_term || coverageTerm || "-"),
+    values: opts.map((o, idx) => {
+      const base = o.coverage_term || coverageTerm || "-";
+      const isSigOrEvo = optThemes[idx] === "signature" || optThemes[idx] === "evolusi";
+      if (isSigOrEvo && /\bAge\s+80\b/i.test(base) && !/Auto[-\s]?Ext/i.test(base)) {
+        return `${base}\n(Auto Extension Until Age 100)`;
+      }
+      return base;
+    }),
   });
 
   // 2. Collect unique riders across all options (zero-drop pass-through for unmapped riders)
   const bucketMap = new Map<string, { label: string; values: string[]; catalogId?: string; unmapped?: boolean }>();
+  const colMedCatalog: Array<CatalogRider | undefined> = Array(n).fill(undefined);
   opts.forEach((opt, optIdx) => {
     (opt.riders || []).forEach((r) => {
       const b = classifyRiderBucket(r.name, isConv);
@@ -1851,8 +1904,25 @@ export function buildComparisonMatrix(
       } else if (b.key === "hospital_cash") {
         val = sumNum !== null && sumNum > 0 ? `${fmtRmSimple(sumNum)}/Day` : "Included";
       } else if (b.key === "medical_card") {
+        const medCatalogId =
+          b.catalogId ||
+          r.catalogId ||
+          (optThemes[optIdx] === "signature"
+            ? "medical_signature"
+            : optThemes[optIdx] === "evolusi"
+              ? "medical_evolusi"
+              : "");
+        const medEntry = medCatalogId ? getCatalogRiderById(medCatalogId) : undefined;
+        if (medEntry) colMedCatalog[optIdx] = medEntry;
+
         if (sumNum !== null && sumNum > 0 && sumNum <= 2000) {
           val = fmtRmSimple(sumNum) + " R&B/Day";
+          if (medEntry?.rb_escalator_en) {
+            val += `\n(${medEntry.rb_escalator_en})`;
+            if (medEntry.rb_max_multiplier) {
+              val += `\nMax R&B = ${fmtRmSimple(multiply(sumNum, medEntry.rb_max_multiplier, 0))}/Day`;
+            }
+          }
         } else {
           val = fmtRmSimple(sumNum) || "Included";
         }
@@ -2015,12 +2085,30 @@ export function buildComparisonMatrix(
         rows.push({
           section: "Protection & Benefits",
           label: "Deductible",
-          values: opts.map((o, idx) => (hasMedCol[idx] ? o.medical_deductible || "N/A" : "")),
+          values: opts.map((o, idx) =>
+            hasMedCol[idx] ? normalizeSignatureDeductible(o.medical_deductible || "", optThemes[idx]) || "N/A" : "",
+          ),
         });
+        if (colMedCatalog.some((c) => Boolean(c?.outpatient_note_en))) {
+          rows.push({
+            section: "Protection & Benefits",
+            label: "Outpatient Benefits",
+            values: opts.map((_, idx) =>
+              hasMedCol[idx] && colMedCatalog[idx]?.outpatient_note_en ? colMedCatalog[idx]!.outpatient_note_en! : "",
+            ),
+          });
+        }
         rows.push({
           section: "Protection & Benefits",
           label: "Annual Limit",
-          values: opts.map((o, i) => (hasMedCol[i] ? o.medical_annual_limit || "N/A" : "")),
+          values: opts.map((o, i) => {
+            if (!hasMedCol[i]) return "";
+            const base = o.medical_annual_limit || "N/A";
+            if (base !== "N/A" && colMedCatalog[i]?.no_lifetime_limit && !/No\s+Lifetime\s+Limit/i.test(base)) {
+              return `${base}\nNo Lifetime Limit`;
+            }
+            return base;
+          }),
         });
       }
       bucketMap.delete(k);

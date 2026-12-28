@@ -57,6 +57,12 @@ export const catalogRiderSchema = v.object({
   commission_profile: v.optional(v.picklist(COMMISSION_PROFILES)),
   note_en: v.optional(v.string()),
   note_bm: v.optional(v.string()),
+  rb_escalator_en: v.optional(v.string()),
+  rb_escalator_bm: v.optional(v.string()),
+  rb_max_multiplier: v.optional(v.pipe(v.number(), v.minValue(1))),
+  no_lifetime_limit: v.optional(v.boolean()),
+  outpatient_note_en: v.optional(v.string()),
+  outpatient_note_bm: v.optional(v.string()),
 });
 
 export const keywordRuleSchema = v.object({
@@ -207,6 +213,10 @@ function matchCatalogItem<T>(
   }
 
   return { matched: false, confidence: 0, matchType: "unmapped" };
+}
+
+export function getCatalogRiderById(id: string): CatalogRider | undefined {
+  return PRODUCT_CATALOG.riders.find((r) => r.id === id);
 }
 
 export function matchPlanFromCatalog(rawCodeOrName: string): PlanMatchResult {

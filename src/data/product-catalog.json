@@ -121,7 +121,13 @@
       "label_bm": "Bilik & Penginapan (i-Medi Signature)",
       "flags": ["deductible"],
       "replaces_codes": ["J184"],
-      "commission_profile": "medical_card"
+      "commission_profile": "medical_card",
+      "rb_escalator_en": "Increases by 20% every 5 yrs subject to no claims",
+      "rb_escalator_bm": "Meningkat 20% setiap 5 tahun (jika tiada tuntutan)",
+      "rb_max_multiplier": 2,
+      "no_lifetime_limit": true,
+      "outpatient_note_en": "5% co-takaful (up to RM500/cert yr @ GE Panel Clinics for 12 Specified Illnesses)",
+      "outpatient_note_bm": "5% ko-takaful (sehingga RM500/thn sijil @ Klinik Panel GE untuk 12 Penyakit Ditetapkan)"
     },
     {
       "id": "medical_evolusi",
@@ -138,7 +144,13 @@
       "label_en": "Room & Board (i-Medi Evolusi)",
       "label_bm": "Bilik & Penginapan (i-Medi Evolusi)",
       "flags": ["deductible"],
-      "commission_profile": "medical_card"
+      "commission_profile": "medical_card",
+      "rb_escalator_en": "Increases by 20% every 5 yrs subject to no claims",
+      "rb_escalator_bm": "Meningkat 20% setiap 5 tahun (jika tiada tuntutan)",
+      "rb_max_multiplier": 2,
+      "no_lifetime_limit": true,
+      "outpatient_note_en": "5% co-takaful (up to RM500/cert yr @ GE Panel Clinics for 12 Specified Illnesses)",
+      "outpatient_note_bm": "5% ko-takaful (sehingga RM500/thn sijil @ Klinik Panel GE untuk 12 Penyakit Ditetapkan)"
     },
     {
       "id": "medical_shield",

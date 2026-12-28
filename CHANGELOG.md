@@ -1,5 +1,17 @@
 # JPOS Studio Beta - Patch Notes
 
+## Patch v4.3.0-beta.8 (2026-12-28) - "Evo Signature Dual Deductible, R&B 20% Escalator, Medical Table Completeness & Error Catalogue"
+
+### Fixed
+- **Evo Signature Dual Deductible (`TGJ` vs `Non-TGJ`):** Widened the PDS deductible scan window to 90 characters, continued scanning full PDS pages for both TGJ and Non-TGJ amounts before breaking early on Signature plans, and normalized single RM500 Signature deductibles to `RM500 @ TGJ Hospital` / `RM1,000 @ Non-TGJ Hospital` while preserving explicit pairs and `Zero Deductible`.
+
+### New & Improved
+- **Room & Board 20% / 5-Year Escalator & Max R&B Cap:** Added structured medical metadata in `src/data/product-catalog.json` for `i-Medi Signature` and `i-Medi Evolusi`. Comparison matrix cells now show `(Increases by 20% every 5 yrs subject to no claims)` and `Max R&B = RM.../Day` (2x base R&B).
+- **Complete Medical Table Details:** Automatically appends `No Lifetime Limit` under `Annual Limit`, inserts the `Outpatient Benefits` row (`5% co-takaful up to RM500/cert yr @ GE Panel Clinics for 12 Specified Illnesses`) right below `Deductible`, and displays `(Auto Extension Until Age 100)` on Signature/Evolusi plans maturing at Age 80.
+- **Centralized Error Catalogue (`src/error-catalog.ts` & `docs/ERROR_CATALOG.md`):** Added structured `JPOS-PDF-*`, `JPOS-PARSE-*`, and `JPOS-EXP-*` error codes with `formatCatalogError(code, detail?)` and a quick-reference troubleshooting table.
+
+---
+
 ## Patch v4.3.0-beta.7 (2026-12-28) - "Catalog Parser Wiring, Shared Utils & Auto Hygiene Guard"
 
 ### Fixed

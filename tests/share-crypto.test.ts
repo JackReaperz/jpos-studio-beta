@@ -8,17 +8,30 @@ import { SAMPLE_STATE } from "../src/sample";
 import type { ProposalState } from "../src/types";
 
 describe("v5.0.0-alpha.1 Zero-Knowledge Encrypted Shareable Links", () => {
-  it("strips NRIC patterns (hyphen, space, compact), emails, phones, policy IDs, and raw_preview", () => {
-    expect(redactNric("880101 14 5566")).toBe("[NRIC-REDACTED-PDPA]");
-    expect(redactNric("880101-14-5566")).toBe("[NRIC-REDACTED-PDPA]");
-    expect(redactNric("880101145566")).toBe("[NRIC-REDACTED-PDPA]");
+  it("strips NRIC patterns (hyphen, space, compact, jammed, slash), emails, phones, policy IDs, and raw_preview", () => {
+    expect(redactNric("000000 00 0000")).toBe("[NRIC-REDACTED-PDPA]");
+    expect(redactNric("000000-00-0000")).toBe("[NRIC-REDACTED-PDPA]");
+    expect(redactNric("000000000000")).toBe("[NRIC-REDACTED-PDPA]");
+    expect(redactNric("NRIC000000000000")).toBe("NRIC[NRIC-REDACTED-PDPA]");
+    expect(redactNric("IC000000-00-0000")).toBe("IC[NRIC-REDACTED-PDPA]");
+    expect(redactNric("000000/00/0000")).toBe("[NRIC-REDACTED-PDPA]");
+    expect(redactNric("000000\u00A000\u00A00000")).toBe("[NRIC-REDACTED-PDPA]");
 
     const dirty: ProposalState = {
       ...SAMPLE_STATE,
-      client_name: "Ahmad Razak (880101 14 5566)",
-      advisor_note: "Contact ahmad@example.com or +6012-3456789, Policy #POL99887766, NRIC 900512145566.",
+      client_name: "Ahmad Razak (000000 00 0000)",
+      advisor_note: "Contact ahmad@example.com or +6012-3456789, Policy #POL99887766, NRIC 990000000000.",
+      agency_phone: "012-000 0000",
       custom_fields: [{ label: "Ref", value: "Cert 1234567890 / 019-8877665 / test@mail.my" }],
-      raw_preview: "SENSITIVE RAW PDF DUMP 880101-14-5566",
+      reason_why_override: ["Send update to client@example.com or 013-9988776 for Policy #POL445566."],
+      matrix_rows: [
+        {
+          section: "Basic",
+          label: "Notes",
+          values: ["Cert #CRT998877 / client2@example.com / 017-2233445"],
+        },
+      ],
+      raw_preview: "SENSITIVE RAW PDF DUMP 000000-00-0000",
       parse_warnings: ["internal warning"],
     };
 
@@ -27,13 +40,20 @@ describe("v5.0.0-alpha.1 Zero-Knowledge Encrypted Shareable Links", () => {
 
     expect(sanitized.raw_preview).toBeUndefined();
     expect(sanitized.parse_warnings).toBeUndefined();
-    expect(serialized).not.toContain("880101 14 5566");
-    expect(serialized).not.toContain("900512145566");
+    expect(sanitized.agency_phone).toBe("012-000 0000");
+    expect(serialized).not.toContain("000000 00 0000");
+    expect(serialized).not.toContain("990000000000");
     expect(serialized).not.toContain("ahmad@example.com");
+    expect(serialized).not.toContain("client@example.com");
+    expect(serialized).not.toContain("client2@example.com");
     expect(serialized).not.toContain("test@mail.my");
     expect(serialized).not.toContain("+6012-3456789");
     expect(serialized).not.toContain("019-8877665");
+    expect(serialized).not.toContain("013-9988776");
+    expect(serialized).not.toContain("017-2233445");
     expect(serialized).not.toContain("POL99887766");
+    expect(serialized).not.toContain("POL445566");
+    expect(serialized).not.toContain("CRT998877");
     expect(serialized).not.toContain("SENSITIVE RAW PDF DUMP");
     expect(sanitized.options.length).toBe(SAMPLE_STATE.options.length);
   });

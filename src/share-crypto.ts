@@ -39,16 +39,16 @@ function scrubFreeText(val: unknown): string {
     .replace(/\b(?:pol(?:icy)?|cert(?:ificate)?|proposal|ref(?:erence)?)[\s#:.-]*[A-Z0-9-]{6,}\b/gi, "[REDACTED-ID]");
 }
 
-function scrubDeep<T>(value: T): T {
-  if (typeof value === "string") return scrubString(value) as T;
-  if (Array.isArray(value)) return value.map((item) => scrubDeep(item)) as T;
+function scrubDeep<T>(value: T, mode: "free" | "nric" = "free"): T {
+  if (typeof value === "string") return (mode === "free" ? scrubFreeText(value) : scrubString(value)) as T;
+  if (Array.isArray(value)) return value.map((item) => scrubDeep(item, mode)) as T;
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
       if (k === "raw_preview" || k === "debug_meta" || k === "parse_warnings" || k === "detected_rules") {
         continue;
       }
-      out[k] = scrubDeep(v);
+      out[k] = scrubDeep(v, mode);
     }
     return out as T;
   }
@@ -73,15 +73,15 @@ export function sanitizeProposalForShare(state: ProposalState): ProposalState {
     payment_term: scrubString(state.payment_term),
     coverage_term: scrubString(state.coverage_term),
     illustration_date: scrubString(state.illustration_date),
-    meeting_slot_en: scrubString(state.meeting_slot_en),
-    meeting_slot_bm: scrubString(state.meeting_slot_bm),
+    meeting_slot_en: scrubFreeText(state.meeting_slot_en),
+    meeting_slot_bm: scrubFreeText(state.meeting_slot_bm),
     ...(state.advisor_name ? { advisor_name: scrubString(state.advisor_name) } : {}),
     ...(state.show_prepared_by !== undefined ? { show_prepared_by: state.show_prepared_by } : {}),
     ...(state.concept_frame_key ? { concept_frame_key: state.concept_frame_key } : {}),
     advisor_note: scrubFreeText(state.advisor_note),
     ...(state.advisor_note_bm ? { advisor_note_bm: scrubFreeText(state.advisor_note_bm) } : {}),
-    campaign_banner: scrubString(state.campaign_banner),
-    campaign_banner_bm: scrubString(state.campaign_banner_bm),
+    campaign_banner: scrubFreeText(state.campaign_banner),
+    campaign_banner_bm: scrubFreeText(state.campaign_banner_bm),
     ...(state.show_branding !== undefined ? { show_branding: state.show_branding } : {}),
     ...(state.show_pillars !== undefined ? { show_pillars: state.show_pillars } : {}),
     ...(state.agency_phone ? { agency_phone: scrubString(state.agency_phone) } : {}),
